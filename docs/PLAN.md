@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 50941)
-Total output lines: 1020
-
 # Revue du plan — mise à jour du 29 octobre 2026
 
 ## Décisions confirmées
@@ -513,7 +510,47 @@ Le flux de participation SST a été étendu pour avertir le déclarant lorsqu�
 
 
 Le contrôle d’habilitation des professionnels de santé retient maintenant uniquement la dernière inscription pour la compétence normalisée « Médecine du travail », à la fois lors de la planification et au dépôt du résultat. Une ancienne autorisation encore dans ses dates ne subsiste pas après son remplacement par une version plus récente. Migration 107 ajustée, non appliquée; recette SQL/RLS toujours requise.
-Le résultat d’aptitude revalide également l’accès du professionnel…941 tokens truncated… vide au niveau SQL. Migrations 100–101 amendées avant application; compilation API en cours et recette directe des contraintes à faire en développement.
+Le résultat d’aptitude revalide également l’accès du professionnel au site au moment de l’examen; retirer son habilitation de site après planification empêche une saisie ultérieure. Migration 107 ajustée, non exécutée.
+
+### Permis de travail SST — invariance et échéance
+
+La base empêche maintenant une révision d’autorisation/clôture/annulation de modifier le contenu opérationnel du permis. Une autorisation est refusée après la fin de validité, vérifiée à l’horloge PostgreSQL et dans l’API. Migration `100_safety_work_permits.sql` ajustée, non exécutée; recette de transition nécessaire.
+
+### Entreprises extérieures SST — décision sur dossier figé
+
+L’approbation ou la suspension d’un sous-traitant ne peut plus modifier les données opérationnelles du dossier soumis; le déclencheur compare la nouvelle version à la version pending précédente. Une correction/renouvellement doit créer une nouvelle version en attente d’un avis indépendant. Migration `106_safety_contractors.sql` ajustée, non appliquée; recette SQL/API nécessaire.
+
+### Ergonomie des opérations SST
+
+Les contrôles et retours EPI ainsi que les décisions de permis utilisent maintenant des formulaires intégrés avec champs obligatoires, dates et observations relisibles avant envoi. Les données transmises et les règles métier ne changent pas. Typecheck Web validé; recette navigateur des migrations SST reste à effectuer.
+
+### Formulaires de transition SST
+
+Les transitions du registre visiteurs (accueil sécurité/entrée, sortie et annulation) utilisent un formulaire intégré et conservent le motif ou les observations requis. Le typecheck Web passe; aucune migration ni donnée de visite n’a été ajoutée.
+
+### Annulation des exercices SST
+
+L’annulation d’un exercice demande maintenant son motif dans un formulaire intégré. Les parcours visiteurs, permis, EPI et exercices ne reposent plus sur des boîtes `prompt` pour leurs transitions; typecheck Web validé. Les recettes navigateur et SQL restent nécessaires.
+
+### Revue de sécurité — accusés de notifications SST
+
+La garde de la migration 109 compare maintenant aussi le type de notification lors de l’acquittement; le destinataire ne peut pas réécrire `kind` en même temps que `read_at`. Migration toujours préparée sans application. Compilation API en cours; recette SQL négative à exécuter en base de développement.
+
+### Annulation des rendez-vous SST
+
+Le formulaire d’annulation utilise maintenant des motifs administratifs contrôlés et libellés en français, conformes aux valeurs acceptées par l’API; la saisie libre codée en anglais a été retirée. Typecheck Web validé. Aucune donnée médicale ou migration n’a été touchée.
+
+### Décisions sur les entreprises extérieures SST
+
+L’approbation, l’approbation conditionnelle et la suspension utilisent un formulaire avec motif requis; les conditions sont explicitement demandées pour une décision conditionnelle. Typecheck Web validé; la règle d’indépendance et le dossier figé restent imposés par l’API et la migration 106 non appliquée.
+
+### Confidentialité des événements de santé au travail
+
+La migration 107 borne maintenant `event_note` aux codes administratifs d’annulation; l’événement de réalisation doit garder une note vide. Les responsables qui lisent l’état administratif ne peuvent donc pas recevoir de texte médical libre par cette table. Migration non appliquée; recettes SQL/RLS à exécuter en développement.
+
+### Garde des transitions — permis et visiteurs
+
+Les permis SST doivent maintenant commencer comme brouillons initiaux; toute autorisation/clôture/annulation exige un motif non vide. Les transitions d’entrée/sortie/annulation des visites refusent également un motif vide au niveau SQL. Migrations 100–101 amendées avant application; compilation API en cours et recette directe des contraintes à faire en développement.
 
 ### Garde SQL des comptes rendus d’exercice SST
 
