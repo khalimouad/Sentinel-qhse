@@ -12,6 +12,8 @@ export class CreateActionDto {
   @ApiProperty({ enum: ['normal','high'] }) @IsIn(['normal','high']) priority!: Priority;
   @ApiPropertyOptional({ format: 'date' }) @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) @IsDateString({ strict: true }) dueDate?: string;
   @ApiPropertyOptional({ maxLength: 200 }) @IsOptional() @IsString() @MinLength(1) @MaxLength(200) origin?: string;
+  @ApiPropertyOptional({ enum: ['monitoring_deviation','lab_nonconformity','prerequisite_deviation'] }) @IsOptional() @IsIn(['monitoring_deviation','lab_nonconformity','prerequisite_deviation']) foodSafetySourceKind?: 'monitoring_deviation'|'lab_nonconformity'|'prerequisite_deviation';
+  @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() foodSafetySourceId?: string;
 }
 export class UpdateActionDto {
   @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) version!: number;

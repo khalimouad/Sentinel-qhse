@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsDateString, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 const trim=({value}:{value:unknown})=>typeof value==='string'?value.trim():value;
 export class IssueAuditorQualificationDto {
@@ -13,6 +13,12 @@ export class IssueAuditorQualificationDto {
 }
 export class RevokeAuditorQualificationDto {
   @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) reason!:string;
+}
+export class VerifyAuditorQualificationDto {
+  @ApiProperty({enum:['issuer_contact','accreditation_registry','document_review','other']}) @IsIn(['issuer_contact','accreditation_registry','document_review','other']) method!:'issuer_contact'|'accreditation_registry'|'document_review'|'other';
+  @ApiProperty({enum:['verified','inconclusive','rejected']}) @IsIn(['verified','inconclusive','rejected']) result!:'verified'|'inconclusive'|'rejected';
+  @ApiProperty({maxLength:1000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(1000) sourceReference!:string;
+  @ApiProperty({maxLength:3000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(3000) note!:string;
 }
 export class AuditorQualificationQuery {
   @ApiProperty({format:'uuid'}) @IsUUID() siteId!:string;

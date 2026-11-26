@@ -5,9 +5,11 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import { CONFIG, type Config } from './auth.js';
+import { json } from 'express';
 
 async function main() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule,{bodyParser:false});
+  app.use(json({limit:'5mb'}));
   const config = app.get<Config>(CONFIG);
   app.use(helmet());
   app.setGlobalPrefix('api/v1');

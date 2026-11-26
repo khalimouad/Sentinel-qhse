@@ -7,6 +7,10 @@ export class CreateRiskDto {
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(200) processName?:string;
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(200) functionName?:string;
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(80) country?:string;
+  @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(200) workUnit?:string;
+  @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(200) jobPosition?:string;
+  @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(1000) workSituation?:string;
+  @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(1000) exposedPersons?:string;
   @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(300) title!:string;
   @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(6000) description!:string;
   @ApiProperty({enum:['quality','safety','environment','compliance','governance','corruption','other']}) @IsIn(['quality','safety','environment','compliance','governance','corruption','other']) category!:RiskCategory;

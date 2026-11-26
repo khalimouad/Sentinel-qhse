@@ -31,6 +31,40 @@ test('site-limited readers cannot see other site history or create actions',asyn
   assert.equal((await request(`actions/${outsideSiteAction}/history`,auth)).status,404);
   assert.equal((await request('actions',auth,{ method: 'POST',body: JSON.stringify({ title: 'Unauthorized',siteId: '30000000-0000-4000-8000-000000000001',ownerId: '20000000-0000-4000-8000-000000000002',priority: 'normal' }) })).status,403);
 });
+test('overview exposes real aggregates and global search respects the current site scope',async()=>{
+  const managerAuth=await token(),readerAuth=await token('aicha-meite');
+  const summaryResponse=await request('overview',managerAuth);
+  assert.equal(summaryResponse.status,200);
+  const summary=await summaryResponse.json();
+  assert.ok(Array.isArray(summary.activity.days));
+  assert.equal(summary.activity.days.length,30);
+  assert.ok(summary.activity.days.every(day=>Number.isInteger(day.created)&&Number.isInteger(day.closed)));
+  assert.ok(Array.isArray(summary.risks.matrix));
+  assert.ok(Array.isArray(summary.latestReports));
+  const readerSummary=await (await request('overview',readerAuth)).json();
+  assert.equal(readerSummary.audits,null);
+  assert.equal(readerSummary.risks,null);
+
+  const actionResponse=await request('actions',readerAuth);
+  assert.equal(actionResponse.status,200);
+  const action=(await actionResponse.json()).items.find(item=>item.id===firstAction);
+  assert.ok(action);
+  const searchResponse=await request(`search?q=${encodeURIComponent(action.title.slice(0,Math.min(12,action.title.length)))}`,readerAuth);
+  assert.equal(searchResponse.status,200);
+  const search=await searchResponse.json();
+  assert.ok(search.items.some(item=>item.kind==='action'&&item.id===firstAction));
+  const outside=await request(`search?q=${encodeURIComponent(action.title.slice(0,Math.min(12,action.title.length)))}&siteId=30000000-0000-4000-8000-000000000002`,readerAuth);
+  assert.equal(outside.status,200);
+  assert.deepEqual((await outside.json()).items,[]);
+  for(const [kind,localized] of [['near_miss','presque-accident'],['nonconformity','non-conformité']]){
+    const declared=await request('reports',readerAuth,{method:'POST',body:JSON.stringify({title:`Recherche localisée ${kind} ${Date.now()}`,description:'Signalement de test',kind,severity:'low',siteId:'30000000-0000-4000-8000-000000000001',occurredAt:new Date().toISOString(),currency:'EUR'})});
+    assert.equal(declared.status,201);
+    const reportId=(await declared.json()).report.id;
+    const localizedResults=await (await request(`search?q=${encodeURIComponent(localized)}`,readerAuth)).json();
+    assert.ok(localizedResults.items.some(item=>item.kind==='report'&&item.id===reportId));
+  }
+  assert.equal((await request('search?q=x',managerAuth)).status,400);
+});
 test('validation rejects unknown body fields and optimistic concurrency rejects stale versions',async () => {
   const auth = await token();
   assert.equal((await request(`actions/${firstAction}`,auth,{ method: 'PATCH',body: JSON.stringify({ version: 1,status: 'closed',tenantId: otherTenant }) })).status,400);
@@ -60,7 +94,7 @@ test('staff declaration reaches independently verified closure through the share
   assert.equal((await request(`reports/${id}/analysis`,readerAuth,{method:'PATCH',body:JSON.stringify(analysis)})).status,403);
   const analyzed=await request(`reports/${id}/analysis`,managerAuth,{method:'PATCH',body:JSON.stringify(analysis)});assert.equal(analyzed.status,200);current=await analyzed.json();assert.equal(current.report.ishikawa.people,'Formation insuffisante');
   const staleAnalysis=await request(`reports/${id}/analysis`,managerAuth,{method:'PATCH',body:JSON.stringify(analysis)});assert.equal(staleAnalysis.status,409);
-  const history=await (await request(`reports/${id}/history`,managerAuth)).json();assert.ok(history.some(event=>event.after?.ishikawa?.methods==='Instruction manquante'));
+  const history=await (await request(`reports/${id}/history`,managerAuth)).json();assert.ok(history.items.some(event=>event.after?.ishikawa?.methods==='Instruction manquante'));
   const invalid=await request(`reports/${id}/analysis`,managerAuth,{method:'PATCH',body:JSON.stringify({...analysis,revision:current.report.revision,ishikawa:{unknown:'interdit'}})});assert.equal(invalid.status,400);
   async function advance(command,auth=managerAuth,note){const response=await request(`reports/${id}/decisions`,auth,{method:'POST',body:JSON.stringify({revision:current.report.revision,command,...(note?{note}:{})})});assert.equal(response.status,201);current=await response.json();}
   await advance('start_analysis');await advance('plan_actions');

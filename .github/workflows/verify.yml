@@ -32,6 +32,8 @@ jobs:
       DATABASE_URL: postgresql://sentinelle_app:sentinelle-local-only@127.0.0.1:5432/sentinelle
       NEXT_TELEMETRY_DISABLED: '1'
       POSTGRES_PASSWORD: ci-owner-only
+      CLAMAV_HOST: 127.0.0.1
+      CLAMAV_PORT: '3310'
       S3_BUCKET: sentinelle-files
       S3_REGION: us-east-1
       S3_ENDPOINT: http://127.0.0.1:9000
@@ -42,10 +44,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22'
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+        run: npm ci
       - name: Preserve resolved dependency versions
         if: always()
         uses: actions/upload-artifact@v4
@@ -80,7 +81,18 @@ jobs:
       - name: PostgreSQL isolation and authenticated HTTP tests
         run: npm run test:integration
       - name: Start local private object storage
-        run: docker compose --profile storage up -d minio
+        run: docker compose --profile storage up -d minio clamav
+      - name: Wait for ClamAV signatures and scanner
+        run: |
+          for attempt in $(seq 1 120); do
+            if docker compose --profile storage exec -T clamav clamdscan --ping=1 --no-summary /etc/hosts >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'ClamAV did not become ready within four minutes.' >&2
+          docker compose --profile storage logs clamav
+          exit 1
       - name: Initialize local object storage
         env:
           NODE_ENV: development
@@ -88,3 +100,5 @@ jobs:
         run: npm run storage:init
       - name: Private upload and download integration tests
         run: npm run test:storage
+      - name: Supplier export volume limits
+        run: npm run test:export-limits

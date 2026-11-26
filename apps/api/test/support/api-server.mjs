@@ -20,7 +20,7 @@ export async function startTestApi(options={}){
     const probe=createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
     const issuer='urn:sentinelle:development',baseUrl=`http://127.0.0.1:${port}/api/v1`;
     const env={...process.env,NODE_ENV:'development',DEV_AUTH_ENABLED:'false',API_HOST:'127.0.0.1',API_PORT:String(port),OIDC_ISSUER:issuer,OIDC_AUDIENCE:'sentinelle-test',OIDC_JWKS_URI:`http://127.0.0.1:${jwksServer.address().port}/jwks`,AUTH_REQUIRE_MFA:options.requireMfa?'true':'false'};delete env.DATABASE_ADMIN_URL;
-    child=spawn(process.execPath,[entrypoint.pathname],{env,stdio:'ignore'});
+    child=spawn(process.execPath,[entrypoint.pathname],{env,stdio:options.stdio||'ignore'});
     const deadline=Date.now()+15000;let healthy=false;
     while(Date.now()<deadline){if(child.exitCode!==null)throw new Error('Test API failed to start. Verify the build and database role.');try{healthy=(await fetch(`${baseUrl}/health`,{signal:AbortSignal.timeout(1000)})).ok;}catch{}if(healthy)break;await new Promise(resolve=>setTimeout(resolve,100));}
     if(!healthy)throw new Error('Test API startup timed out.');

@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 const trim=({value}:{value:unknown})=>typeof value==='string'?value.trim():value;
 export class TemplateQuestionDto {
@@ -26,4 +26,18 @@ export class ApplyAuditTemplateDto {
   @ApiProperty() @IsInt() @Min(1) revision!:number;
   @ApiProperty({format:'uuid'}) @IsUUID() templateId!:string;
   @ApiPropertyOptional({default:false}) @IsOptional() @IsBoolean() replace=false;
+}
+export class AuditTemplateLifecycleDto {
+  @ApiProperty({minimum:0}) @IsInt() @Min(0) expectedRevision!:number;
+  @ApiProperty({enum:['retire','restore']}) @IsIn(['retire','restore']) operation!:'retire'|'restore';
+  @ApiProperty({maxLength:2000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) reason!:string;
+}
+export class AuditTemplateShareDto {
+  @ApiProperty({format:'uuid'}) @IsUUID() targetSiteId!:string;
+  @ApiProperty({maxLength:2000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) reason!:string;
+}
+export class AuditTemplateShareDecisionDto {
+  @ApiProperty({minimum:1}) @IsInt() @Min(1) expectedRevision!:number;
+  @ApiProperty({enum:['revoke','restore']}) @IsIn(['revoke','restore']) operation!:'revoke'|'restore';
+  @ApiProperty({maxLength:2000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) reason!:string;
 }

@@ -28,6 +28,12 @@ services:
       - '127.0.0.1:9001:9001'
     volumes:
       - sentinelle-files:/data
+  clamav:
+    profiles: [storage]
+    image: clamav/clamav:1.5
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3310:3310'
 volumes:
   sentinelle-postgres:
   sentinelle-files:

@@ -2,15 +2,16 @@
 
 SaaS sur mesure destiné à l’Afrique et à l’Europe. Cette étape remplace le prototype Vite avec actions locales par une fondation Next.js + NestJS + PostgreSQL, avec contrats TypeScript, identité OIDC et plan d’actions persistant.
 
-**État : fondation SaaS, gestion documentaire, incidents/non-conformités, pièces jointes privées et premier parcours d’audit ajoutés, compilation et intégration PostgreSQL/SSO/stockage encore à vérifier.** Vingt-six tests locaux passent : quatre de configuration, six de workflow documentaire, six de traitement des signalements et dix de validation/intégrité des fichiers. Les tests PostgreSQL, HTTP, stockage et le build restent à exécuter avec leurs services; aucun résultat de recette complète ou de sécurité en production n’est revendiqué.
+**État :** la fondation SaaS et plusieurs parcours métier sont présents. Le build de production Docker des contrats, de l’API et du Web a été vérifié. Les recettes de navigateur et SSO réelles ainsi que la revue des exigences encore ouvertes restent à faire avant exploitation.
 
 La [revue du plan](docs/PLAN.md) décrit les écarts constatés, le travail de cette étape et les modules restants. L’[architecture](docs/ARCHITECTURE.md) décrit les frontières d’accès, l’authentification et le contrat API.
 
-Le dépôt de référence est désormais [khalimouad/Sentinel-qhse](https://github.com/khalimouad/Sentinel-qhse). Le workflow [Verify SaaS foundation](https://github.com/khalimouad/Sentinel-qhse/actions) installe les dépendances, vérifie les types, compile l’application et prépare PostgreSQL 17 pour les tests d’isolation et HTTP. Le premier lancement a échoué avant l’affectation d’un runner et avant toute étape : il ne constitue donc pas un résultat de compilation ou de tests. Le motif de disponibilité du runner reste à vérifier dans les annotations GitHub Actions.
+Le dépôt de référence est désormais [khalimouad/Sentinel-qhse](https://github.com/khalimouad/Sentinel-qhse). Le workflow [Verify SaaS foundation](https://github.com/khalimouad/Sentinel-qhse/actions) utilise Node 22 et `npm ci`, puis vérifie tests unitaires, types, build, migrations, tests PostgreSQL/HTTP, stockage privé avec ClamAV et limites d’export fournisseur sur des services jetables. Le workflow a été mis à jour localement; son exécution GitHub après publication de ces changements reste à confirmer.
 
 ## Démarrage local
 
 Prérequis : Node.js 22.14 ou supérieur, npm, Docker Compose et accès au registre npm / à l’image PostgreSQL.
+Avec `nvm`, exécuter `nvm use` à la racine du dépôt pour sélectionner la version de `.nvmrc`.
 
 ```sh
 cp .env.example .env
@@ -32,19 +33,19 @@ Les anciennes actions dans le stockage du navigateur ne sont pas reprises automa
 Le stockage reste désactivé tant que les variables S3 ne sont pas renseignées. Pour le tester, décommenter le bloc de stockage local dans `.env.example` après l’avoir copié dans `.env`, puis :
 
 ```sh
-docker compose --profile storage up -d minio
+docker compose --profile storage up -d minio clamav
 npm run storage:init
 npm run db:migrate
 npm run dev
 ```
 
-Le profil MinIO est accessible uniquement sur loopback (API 9000, console 9001). L’initialisation est limitée aux endpoints locaux en mode développement : elle crée un bucket privé et une expiration des objets temporaires `staging/` après un jour. Les origines navigateur locales sont configurées dans Compose. Les paramètres et identifiants d’exemple ne sont pas destinés à la production.
+Le profil MinIO est accessible uniquement sur loopback (API 9000, console 9001); ClamAV écoute sur loopback 3310. Définir `CLAMAV_HOST=127.0.0.1` et `CLAMAV_PORT=3310` dans `.env`. L’initialisation crée un bucket privé et une expiration des objets temporaires `staging/` après un jour. Les paramètres et identifiants d’exemple ne sont pas destinés à la production.
 
-Les pièces jointes acceptent PDF, DOCX, XLSX, TXT, CSV et photos JPEG/PNG/WebP/HEIC/HEIF, jusqu’à 10 Mo par fichier et 20 fichiers actifs par version documentaire ou signalement. Le client envoie dans une zone temporaire avec une politique signée limitée à la clé, au type et à la taille exacte. L’API copie dans une clé finale distincte puis vérifie les octets, la signature de type et SHA-256 avant disponibilité. Un ancien formulaire d’envoi ne peut pas remplacer la copie finale.
+Les pièces jointes acceptent PDF, DOCX, XLSX, TXT, CSV et photos JPEG/PNG/WebP/HEIC/HEIF, jusqu’à 10 Mo et 20 fichiers actifs par élément métier pris en charge. Le client envoie dans une zone temporaire avec une politique signée limitée à la clé, au type et à la taille exacte. Avant la copie finale, l’API transmet l’objet temporaire à ClamAV via `INSTREAM`; elle vérifie ensuite les octets, la signature de type et SHA-256. Un fichier détecté est rejeté et une panne antivirus bloque la finalisation. Un ancien formulaire d’envoi ne peut pas remplacer la copie finale.
 
 Les fichiers d’une version documentaire sont modifiables seulement par son auteur au stade brouillon; leur manifeste est figé à la soumission. Un déclarant peut joindre des fichiers à son propre signalement au stade déclaré; les responsables habilités peuvent le faire jusqu’à la demande de vérification d’efficacité. Les envois en attente bloquent ces étapes et peuvent être terminés ou annulés depuis l’interface. Le téléchargement passe par un contrôle d’accès puis un lien valable 60 secondes, avec téléchargement forcé.
 
-Retirer un fichier masque son association; les copies finales vérifiées sont conservées pour l’audit. La politique de rétention/purge et la réconciliation des copies finales éventuellement orphelines restent à définir avant exploitation. Les objets temporaires sont nettoyés au mieux et expirent via le stockage. La vérification de type est un contrôle de signature/en-tête et d’encodage, pas une analyse antivirus ni une validation complète de formats Office/PDF. Le scan antimalware et les garanties de conservation WORM ne sont pas implémentés.
+Retirer un fichier masque son association; les copies finales vérifiées sont conservées pour l’audit. `npm run storage:reconcile` fournit un rapport JSON en lecture seule sur les objets sans référence; il n’efface rien et exige un rôle base pouvant voir les lignes malgré RLS. La politique de rétention/purge et les garanties WORM restent à définir. La vérification antivirus ne remplace pas une validation complète des formats Office/PDF.
 
 ## Vérifications
 
@@ -59,9 +60,9 @@ npm run test:storage
 
 Les tests d’intégration nécessitent une **base de test jetable**, migrée et initialisée, ainsi que le build de l’API. Ils utilisent les fixtures connues : isolation tenant/site, droits des lecteurs et déclarants, historique atomique et non modifiable par l’application, absence de fuite entre connexions du pool. La suite HTTP démarre une API de test et un serveur de clés local pour vérifier les JWT, les adhésions, les contrôles de sites, les champs inconnus et les conflits de version. Elle parcourt également déclaration, analyse, action corrective, clôture indépendante et réouverture automatique. Les écritures SQL sont annulées; les tests HTTP créent des signalements et actions de test qui restent dans cette base jetable. Ne pas les exécuter sur une base d’exploitation.
 
-Après une première installation réussie, vérifier les versions résolues puis committer le `package-lock.json`; il n’a pas pu être généré ici. Le dépôt utilise des plages de versions à cette étape.
+`package-lock.json` est versionné pour figer les dépendances; la CI installe avec `npm ci` sous Node 22.
 
-Les tests de stockage utilisent une API à jetons de test et un MinIO local réel. Ils couvrent envoi/finalisation/téléchargement, confidentialité des brouillons et tenants, rejeu d’un formulaire d’envoi, blocage des tailles ou types incorrects, annulation et publication d’une version avec manifeste. Ils créent des fichiers et données dans les services de test jetables. La CI inclut maintenant leur démarrage et leur initialisation; son exécution reste à vérifier.
+Les tests de stockage utilisent une API à jetons de test et un MinIO local réel. Ils couvrent envoi/finalisation/téléchargement, confidentialité des brouillons et tenants, rejeu d’un formulaire d’envoi, blocage des tailles ou types incorrects, annulation et publication d’une version avec manifeste. Ils créent des fichiers et données dans les services de test jetables. La CI démarre MinIO et ClamAV, attend la disponibilité du scanner, initialise le bucket puis exécute les recettes stockage et limite de volume d’export.
 
 ## Connexion SSO
 
@@ -138,7 +139,7 @@ Appliquer `010_in_app_notifications.sql`. La cloche affiche maintenant les notif
 
 La création de notification fait partie de la transaction métier. Une clé unique par destinataire/événement/source évite les doublons; la reprise idempotente d’un commentaire ne crée pas une seconde notification. Chaque destinataire peut consulter ses notifications accessibles, filtrer les non-lues et les marquer individuellement comme lues. **Consulter le suivi** marque la notification puis ouvre les commentaires de l’action, ainsi que le signalement parent si elle est corrective. Le compteur est actualisé à l’ouverture, au retour de la fenêtre/onglet et chaque minute visible; il ne s’agit pas d’un flux temps réel.
 
-Les notifications héritent de la visibilité de l’action et du signalement : un changement de droits peut masquer une notification auparavant visible, y compris dans le compteur. Leur reçu de lecture est horodaté côté serveur, idempotent et non réécrivable. L’application n’a aucun droit d’insertion manuelle/suppression des notifications. E-mail/SMS/push, relances d’échéance, préférences, autres événements métier et file de livraison externe restent à développer. Compilation, migration et recette PostgreSQL/navigateur restent ouvertes.
+Les notifications héritent de la visibilité des objets concernés : un changement de droits peut masquer une notification auparavant visible, y compris dans le compteur. Leur reçu est horodaté côté serveur et non réécrivable. L’application n’a aucun droit d’insertion manuelle/suppression des notifications. Les échéances des indicateurs de processus et les revues échues de risques/obligations sont calculées à la consultation et adressées à leur responsable; les reçus append-only sont liés à la mesure ou à la date de revue. Appliquer les migrations `062_process_indicator_reminder_receipts.sql` et `063_governance_review_reminder_receipts.sql` avant d’utiliser ces parcours. E-mail/SMS/push, préférences et file de livraison externe restent à développer. Compilation, migration et recette PostgreSQL/navigateur restent ouvertes.
 
 
 ### Registre des risques opérationnels
@@ -149,7 +150,7 @@ La matrice résiduelle est calculée sur tous les risques autorisés corresponda
 
 Les actions de traitement utilisent le plan unique, les commentaires et les notifications existants. Une action ne peut être liée simultanément à un risque et à un signalement. L’acceptation nécessite une personne distincte du responsable, une justification, une date de revue non dépassée et la fin des actions liées. Un risque sans action peut être accepté si ses mesures sont documentées et ces autres conditions satisfaites. L’archivage exige aussi la fin des actions et un motif. Un risque accepté/archivé doit être rouvert avant réévaluation; une action rouverte le remet automatiquement en traitement et invalide son acceptation courante, conservée dans l’historique.
 
-Les actions de risque, leur historique, leurs commentaires et leurs notifications suivent la visibilité du risque : un lecteur ne gagne pas accès à ces données par le plan transversal. Le registre, sa matrice et la synthèse du tableau de bord général utilisent les données serveur autorisées. Matrices configurables, modèles sectoriels/DUERP/AMDEC, pièces jointes de risque, rappels de revue et export global restent à développer. Ce registre n’est pas un espace d’enquête anticorruption confidentielle. Compilation, migration et recette PostgreSQL/navigateur demeurent ouvertes.
+Les actions de risque, leur historique, leurs commentaires et leurs notifications suivent la visibilité du risque : un lecteur ne gagne pas accès à ces données par le plan transversal. Le registre, sa matrice et la synthèse du tableau de bord général utilisent les données serveur autorisées. Les rappels de revue échue sont adressés au responsable dans la boîte interne et réapparaissent si la date de revue est modifiée. Matrices configurables, modèles sectoriels/DUERP/AMDEC, pièces jointes de risque et export global restent à développer. Ce registre n’est pas un espace d’enquête anticorruption confidentielle. Compilation, migration et recette PostgreSQL/navigateur demeurent ouvertes.
 
 
 ### Vue d’ensemble connectée aux données serveur
@@ -171,7 +172,7 @@ Une fiche débute **Référence à vérifier / À évaluer**. Un manager/admin d
 
 Après vérification, une personne habilitée enregistre une évaluation : conforme, partiellement conforme, non conforme ou non applicable, avec conclusion, justificatif d’applicabilité/preuves référencées, responsable et prochaine revue non dépassée. L’évaluateur et la date sont enregistrés côté serveur; l’historique conserve chaque évaluation, même si les valeurs sont identiques à la précédente. L’archivage est motivé; une réouverture conserve la référence vérifiée mais remet la fiche à évaluer. Les compteurs de l’accueil portent sur les seules obligations actives enregistrées et ne prétendent pas mesurer la conformité globale de l’organisation.
 
-Les lecteurs n’ont pas accès à ce premier registre opérationnel. Aucune qualification d’auditeur n’est exigée pour une évaluation d’obligation : les habilitations sont celles des responsables du site. Les actions de traitement sont reliées au plan commun. Fichiers de preuve, versionnement structuré des textes, rappels, retrait d’une vérification de source, import/veille IA et connecteurs officiels restent à développer. Les fixtures ne contiennent pas de références réglementaires inventées. Compilation, migration et recette PostgreSQL/navigateur restent ouvertes.
+Les lecteurs n’ont pas accès à ce premier registre opérationnel. Aucune qualification d’auditeur n’est exigée pour une évaluation d’obligation : les habilitations sont celles des responsables du site. Les actions de traitement sont reliées au plan commun. Les revues échues sont rappelées au responsable dans la boîte interne; le reçu est conservé par date de revue. Fichiers de preuve, versionnement structuré des textes, retrait d’une vérification de source, import/veille IA et connecteurs officiels restent à développer. Les fixtures ne contiennent pas de références réglementaires inventées. Compilation, migration et recette PostgreSQL/navigateur restent ouvertes.
 
 
 ### Actions de traitement des obligations
@@ -189,3 +190,5 @@ L’espace `/admin` est réservé aux opérateurs de plateforme et gère entrepr
 ### Essayer sans backend
 
 Ouvrir [`/demo`](https://sentinel-qhse.vercel.app/demo) pour explorer l’interface avec un administrateur et des données fictifs. Actions et commentaires sont conservés uniquement dans le navigateur; la bannière permet de les réinitialiser. Aucun compte réel ni contournement de connexion serveur n’est créé. Voir [les parcours et limites de la démonstration](docs/DEMO.md).
+
+La procédure du scan ClamAV et la réconciliation report-only du bucket sont décrites dans [Stockage des fichiers](docs/STOCKAGE_FICHIERS.md). La politique de conservation/purge n’est pas encore définie; aucune purge automatique des copies finales n’est activée.

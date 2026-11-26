@@ -1,0 +1,123 @@
+name: sentinel-next
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sentinelle
+      POSTGRES_USER: sentinelle_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set in .env.sentinel.next}
+    volumes:
+      - sentinel-next-postgres:/var/lib/postgresql/data
+      - ./database/local-init.sql:/docker-entrypoint-initdb.d/00-local-role.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinelle_owner -d sentinelle"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks: [sentinel-next]
+  db-setup:
+    image: postgres:17-alpine
+    entrypoint: ["sh", "-c"]
+    command: ["psql -v ON_ERROR_STOP=1 -U sentinelle_owner -d sentinelle -c \"ALTER ROLE sentinelle_app WITH PASSWORD '$$APP_DATABASE_PASSWORD'\""]
+    environment:
+      PGHOST: postgres
+      PGUSER: sentinelle_owner
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set in .env.sentinel.next}
+      PGDATABASE: sentinelle
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?Set in .env.sentinel.next}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [sentinel-next]
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.sentinel
+      target: build
+    command: npm run db:migrate
+    environment:
+      DATABASE_ADMIN_URL: postgresql://sentinelle_owner:${POSTGRES_PASSWORD}@postgres:5432/sentinelle
+      DATABASE_URL: postgresql://sentinelle_app:${APP_DATABASE_PASSWORD}@postgres:5432/sentinelle
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+    networks: [sentinel-next]
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.sentinel
+    command:
+      - ./node_modules/.bin/concurrently
+      - --kill-others
+      - --names
+      - api,web
+      - env NODE_ENV=development API_HOST=127.0.0.1 DEV_AUTH_ENABLED=true npm run start -w @sentinelle/api
+      - env NODE_ENV=development DEV_AUTH_ENABLED=true node ./apps/web/node_modules/next/dist/bin/next dev --hostname 0.0.0.0 apps/web --port 3000
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    environment:
+      NODE_ENV: development
+      API_HOST: 0.0.0.0
+      API_PORT: 4000
+      INTERNAL_API_URL: http://127.0.0.1:4000
+      DEV_AUTH_ENABLED: "true"
+      DATABASE_URL: postgresql://sentinelle_app:${APP_DATABASE_PASSWORD}@postgres:5432/sentinelle
+      PUBLIC_WEB_URL: https://84.247.137.178:3018
+      SESSION_SECRET: ${SESSION_SECRET:?Set in .env.sentinel.next}
+      S3_BUCKET: ${S3_BUCKET:?Set in .env.sentinel.next}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ENDPOINT: ${S3_ENDPOINT:?Set in .env.sentinel.next}
+      S3_FORCE_PATH_STYLE: "true"
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?Set in .env.sentinel.next}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Set in .env.sentinel.next}
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
+    ports:
+      - "127.0.0.1:3019:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      objectstore:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+    networks: [sentinel-next]
+  objectstore:
+    image: pgsty/silo@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+    restart: unless-stopped
+    command: [server, /data, --console-address, ':9001']
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:?Set in .env.sentinel.next}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:?Set in .env.sentinel.next}
+      MINIO_BROWSER: "off"
+    ports:
+      - "127.0.0.1:3021:9000"
+    volumes:
+      - sentinel-next-files:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks: [sentinel-next]
+  clamav:
+    image: clamav/clamav@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3321:3310"
+    networks: [sentinel-next]
+networks:
+  sentinel-next:
+    name: sentinel-next-network
+volumes:
+  sentinel-next-postgres:
+    name: sentinel-next-postgres
+  sentinel-next-files:
+    name: sentinel-next-files

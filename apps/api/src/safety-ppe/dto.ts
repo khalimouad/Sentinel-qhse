@@ -1,0 +1,13 @@
+import {Transform,Type} from 'class-transformer';
+import {IsDateString,IsIn,IsInt,IsOptional,IsString,IsUUID,Max,MaxLength,Min,MinLength} from 'class-validator';
+import {ApiProperty,ApiPropertyOptional} from '@nestjs/swagger';
+const trim=({value}:{value:unknown})=>typeof value==='string'?value.trim():value;
+export class SafetyPpeQuery{@ApiProperty({format:'uuid'}) @IsUUID() siteId!:string;@ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) search?:string;@ApiPropertyOptional({default:25,minimum:1,maximum:100}) @Type(()=>Number) @IsInt() @Min(1) @Max(100) limit=25;@ApiPropertyOptional({default:0,minimum:0}) @Type(()=>Number) @IsInt() @Min(0) offset=0}
+export class IssueSafetyPpeDto{
+ @ApiProperty({format:'uuid'}) @IsUUID() siteId!:string;@ApiProperty({maxLength:120}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(120) ppeTag!:string;
+ @ApiProperty({maxLength:200}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(200) ppeType!:string;@ApiPropertyOptional({maxLength:200}) @IsOptional() @Transform(trim) @IsString() @MaxLength(200) manufacturer?:string;@ApiPropertyOptional({maxLength:200}) @IsOptional() @Transform(trim) @IsString() @MaxLength(200) model?:string;
+ @ApiProperty({maxLength:500}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(500) standardReference!:string;@ApiProperty({format:'uuid'}) @IsUUID() holderId!:string;@ApiProperty({format:'date'}) @IsDateString({strict:true}) issuedOn!:string;
+ @ApiPropertyOptional({format:'date'}) @IsOptional() @IsDateString({strict:true}) inspectionDueOn?:string;@ApiProperty({maxLength:2000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) evidenceReference!:string;@ApiProperty({maxLength:2000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) reason!:string;
+}
+export class SafetyPpeEventDto{@ApiProperty({enum:['conform','nonconform']}) @IsIn(['conform','nonconform']) result!:'conform'|'nonconform';@ApiProperty({format:'date'}) @IsDateString({strict:true}) eventOn!:string;@ApiPropertyOptional({format:'date'}) @IsOptional() @IsDateString({strict:true}) inspectionDueOn?:string;@ApiProperty({maxLength:2000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) evidenceReference!:string;@ApiProperty({maxLength:2000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) reason!:string}
+export class ReturnSafetyPpeDto{@ApiProperty({format:'date'}) @IsDateString({strict:true}) eventOn!:string;@ApiProperty({maxLength:2000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) evidenceReference!:string;@ApiProperty({maxLength:2000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) reason!:string}

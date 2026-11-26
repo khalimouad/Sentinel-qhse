@@ -6,6 +6,7 @@ import { Database,type TenantSession } from '../database.js';
 import { actionColumns,actionJoins } from '../actions/action-query.js';
 import { AssessRiskDto,CreateRiskDto,DecideRiskDto,RiskActionDto,RiskExportQuery,RiskQuery } from './dto.js';
 const columns=`r.id,r.site_id AS "siteId",s.name AS "siteName",r.title,r.description,r.category,r.process_name AS "processName",r.function_name AS "functionName",r.country,r.owner_id AS "ownerId",r.created_by AS "createdBy",
+  r.work_unit AS "workUnit",r.job_position AS "jobPosition",r.work_situation AS "workSituation",r.exposed_persons AS "exposedPersons",
   r.inherent_likelihood AS "inherentLikelihood",r.inherent_severity AS "inherentSeverity",r.residual_likelihood AS "residualLikelihood",r.residual_severity AS "residualSeverity",
   r.inherent_score AS "inherentScore",r.residual_score AS "residualScore",r.controls,r.next_review_on::text AS "nextReviewOn",
   (r.status<>'archived' AND r.next_review_on<(statement_timestamp() AT TIME ZONE 'UTC')::date) AS "reviewOverdue",
@@ -35,6 +36,7 @@ export class RisksService {
     const result=await session.db.query('SELECT identity.can_review_site($1,$2,$3) AS allowed',[session.tenant.id,siteId,ownerId]);
     if(!result.rows[0].allowed)throw new BadRequestException('Le responsable doit être habilité sur ce site.');
   }
+  private safetyContext(input:Pick<CreateRiskDto,'category'|'workUnit'|'jobPosition'|'workSituation'|'exposedPersons'>){if(input.category==='safety'&&[input.workUnit,input.jobPosition,input.workSituation,input.exposedPersons].some(value=>!value?.trim()))throw new BadRequestException('Pour un risque SST, précisez l’unité de travail, le poste, la situation dangereuse et les personnes exposées.');}
   list(principal:Principal,tenant:string|undefined,query:RiskQuery):Promise<RiskList>{
     return this.database.withTenant(principal,tenant,async session=>{
       this.access(session);
@@ -70,10 +72,11 @@ export class RisksService {
       const site=await session.db.query('SELECT id FROM app.sites WHERE tenant_id=$1 AND id=$2',[session.tenant.id,input.siteId]);
       if(!site.rowCount)throw new BadRequestException('Site non accessible.');
       await this.owner(session,input.siteId,input.ownerId);
+      this.safetyContext(input);
       const id=randomUUID();
-      await session.db.query(`INSERT INTO app.risks(id,tenant_id,site_id,title,description,category,owner_id,created_by,inherent_likelihood,inherent_severity,residual_likelihood,residual_severity,controls,next_review_on,last_change_note,process_name,function_name,country)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'Risque enregistré',$15,$16,$17)`,
-        [id,session.tenant.id,input.siteId,input.title,input.description,input.category,input.ownerId,session.actor.id,input.inherentLikelihood,input.inherentSeverity,input.residualLikelihood,input.residualSeverity,input.controls,input.nextReviewOn,input.processName||'',input.functionName||'',input.country||'']);
+      await session.db.query(`INSERT INTO app.risks(id,tenant_id,site_id,title,description,category,owner_id,created_by,inherent_likelihood,inherent_severity,residual_likelihood,residual_severity,controls,next_review_on,last_change_note,process_name,function_name,country,work_unit,job_position,work_situation,exposed_persons)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'Risque enregistré',$15,$16,$17,$18,$19,$20,$21)`,
+        [id,session.tenant.id,input.siteId,input.title,input.description,input.category,input.ownerId,session.actor.id,input.inherentLikelihood,input.inherentSeverity,input.residualLikelihood,input.residualSeverity,input.controls,input.nextReviewOn,input.processName||'',input.functionName||'',input.country||'',input.workUnit||'',input.jobPosition||'',input.workSituation||'',input.exposedPersons||'']);
       return this.detailIn(session,id);
     });
   }
@@ -81,10 +84,11 @@ export class RisksService {
     return this.database.withTenant(principal,tenant,async session=>{
       const {risk}=await this.lock(session,id,input.revision);
       if(risk.status!=='active')throw new ConflictException('Rouvrez le risque avant de modifier son évaluation.');
+      this.safetyContext(input);
       await this.owner(session,risk.siteId,input.ownerId);
       await session.db.query(`UPDATE app.risks SET title=$3,description=$4,category=$5,owner_id=$6,inherent_likelihood=$7,inherent_severity=$8,
-        residual_likelihood=$9,residual_severity=$10,controls=$11,next_review_on=$12,last_change_note=$13,process_name=coalesce($14,process_name),function_name=coalesce($15,function_name),country=coalesce($16,country) WHERE tenant_id=$1 AND id=$2`,
-        [session.tenant.id,id,input.title,input.description,input.category,input.ownerId,input.inherentLikelihood,input.inherentSeverity,input.residualLikelihood,input.residualSeverity,input.controls,input.nextReviewOn,input.reason,input.processName??null,input.functionName??null,input.country??null]);
+        residual_likelihood=$9,residual_severity=$10,controls=$11,next_review_on=$12,last_change_note=$13,process_name=coalesce($14,process_name),function_name=coalesce($15,function_name),country=coalesce($16,country),work_unit=coalesce($17,work_unit),job_position=coalesce($18,job_position),work_situation=coalesce($19,work_situation),exposed_persons=coalesce($20,exposed_persons) WHERE tenant_id=$1 AND id=$2`,
+        [session.tenant.id,id,input.title,input.description,input.category,input.ownerId,input.inherentLikelihood,input.inherentSeverity,input.residualLikelihood,input.residualSeverity,input.controls,input.nextReviewOn,input.reason,input.processName??null,input.functionName??null,input.country??null,input.workUnit??null,input.jobPosition??null,input.workSituation??null,input.exposedPersons??null]);
       return this.detailIn(session,id);
     });
   }

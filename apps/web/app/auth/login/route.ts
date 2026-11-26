@@ -22,5 +22,9 @@ export async function GET(request: NextRequest) {
     response.cookies.set(flowCookie,await seal({ verifier,state,nonce,returnTo:request.nextUrl.searchParams.get('returnTo')==='admin'?'/admin':'/' },600), { ...cookieOptions, maxAge: 600 });
     response.headers.set('Cache-Control','no-store');
     return response;
-  } catch { return NextResponse.json({ message: 'La connexion SSO n’est pas disponible. Contactez votre administrateur.' },{ status: 503 }); }
+  } catch {
+    const target=new URL('/auth/unavailable',request.url);
+    if(request.nextUrl.searchParams.get('returnTo')==='admin')target.searchParams.set('returnTo','admin');
+    return NextResponse.redirect(new URL(target.pathname+target.search,publicWebUrl()));
+  }
 }

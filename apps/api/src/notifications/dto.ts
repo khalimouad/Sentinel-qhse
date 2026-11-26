@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, Max, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, Max, Min } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 export class NotificationQuery {
   @ApiPropertyOptional({enum:['all','unread'],default:'all'}) @IsIn(['all','unread']) filter:'all'|'unread'='all';
@@ -8,4 +8,10 @@ export class NotificationQuery {
 }
 export class ReadNotificationDto {
   @ApiProperty({enum:['read']}) @IsIn(['read']) status!:'read';
+}
+export class UpdateNotificationPreferencesDto {
+  @ApiProperty() @IsBoolean() actionAssigned!:boolean;
+  @ApiProperty() @IsBoolean() actionComment!:boolean;
+  @ApiProperty() @IsBoolean() documentAssigned!:boolean;
+  @ApiProperty() @IsBoolean() auditReportAssigned!:boolean;
 }

@@ -38,3 +38,12 @@ test('demo anticorruption summary reflects an empty sample register',async()=>{
  const context=await demoApi('context');const summary=await demoApi('ethics/summary',context.tenant.id);
  assert.equal(summary.thirdParties.total,0);assert.equal(summary.controls.openActions,0);
 });
+
+test('demo overview supplies every data series used by the current dashboard',async()=>{
+ const context=await demoApi('context');const summary=await demoApi('overview?',context.tenant.id);
+ assert.equal(summary.activity.days.length,30);
+ assert.ok(Array.isArray(summary.latestReports));
+ assert.ok(Array.isArray(summary.risks.matrix));
+ assert.equal(typeof summary.myActions.open,'number');
+ assert.equal(typeof summary.documents.toReview,'number');
+});

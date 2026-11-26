@@ -25,6 +25,10 @@ export class DecideVersionDto {
   @ApiProperty({ enum: ['submit','verify','approve','reject'] }) @IsIn(['submit','verify','approve','reject']) command!: DocumentCommand;
   @ApiPropertyOptional({ maxLength: 2000 }) @IsOptional() @IsString() @MaxLength(2000) note?: string;
 }
+export class WithdrawDocumentDto {
+  @ApiProperty() @IsInt() @Min(1) revision!:number;
+  @ApiProperty({maxLength:2000}) @Transform(({value}:{value:unknown})=>typeof value==='string'?value.trim():value) @IsString() @MinLength(1) @MaxLength(2000) @Matches(/^[^\u0000]*$/) reason!:string;
+}
 export class DocumentQuery {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) search?: string;
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @IsUUID() siteId?: string;

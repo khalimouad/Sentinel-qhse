@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "scripts": {
-    "dev": "node --env-file-if-exists=../../.env ../../node_modules/next/dist/bin/next dev --hostname 127.0.0.1",
+    "dev": "node --env-file-if-exists=../../.env ./node_modules/next/dist/bin/next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit"
@@ -13,7 +13,7 @@
     "@supabase/supabase-js": "^2.118.0",
     "jose": "^6.1.0",
     "lucide-react": "^0.468.0",
-    "next": "^16.0.10",
+    "next": "^16.4.6",
     "openid-client": "^6.8.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { DocumentDetail, DocumentEvent, DocumentList, DocumentSummary, DocumentVersion } from '@sentinelle/contracts';
 import { Database, type TenantSession } from '../database.js';
 import type { Principal } from '../auth.js';
-import { CreateDocumentDto, DecideVersionDto, DocumentQuery, EditVersionDto, NewVersionDto, ReceiptQuery, DocumentDistributionDto, CancelDistributionDto, DocumentReminderDto, DistributionCandidatesQuery, VersionInput } from './dto.js';
+import { CreateDocumentDto, DecideVersionDto, DocumentQuery, EditVersionDto, NewVersionDto, ReceiptQuery, DocumentDistributionDto, CancelDistributionDto, DocumentReminderDto, DistributionCandidatesQuery, VersionInput, WithdrawDocumentDto } from './dto.js';
 import { decideDocument, DocumentWorkflowError, validateParticipants } from './workflow.mjs';
 
 const documentColumns = `d.id,d.code,d.title,d.site_id AS "siteId",s.name AS "siteName",d.last_version AS "lastVersion",v.status,d.updated_at AS "updatedAt"`;
@@ -78,7 +78,7 @@ export class DocumentsService {
       this.write(session); const document=await this.lock(session,id);
       if (document.lastVersion!==input.expectedLastVersion) throw new ConflictException('Une autre version a été créée.');
       const latest=await session.db.query<{ number: number; status: string }>('SELECT number,status FROM app.document_versions WHERE document_id=$1 ORDER BY number DESC LIMIT 1',[id]);
-      if (!latest.rows[0] || latest.rows[0].number!==document.lastVersion || !['published','rejected'].includes(latest.rows[0].status)) throw new ConflictException('Une version est déjà en cours de traitement.');
+      if (!latest.rows[0] || latest.rows[0].number!==document.lastVersion || !['published','rejected','withdrawn'].includes(latest.rows[0].status)) throw new ConflictException('Une version est déjà en cours de traitement.');
       await this.participants(session,document.siteId,input);
       await session.db.query('UPDATE app.documents SET last_version=last_version+1,updated_at=clock_timestamp() WHERE id=$1',[id]);
       await this.insertVersion(session,id,document.siteId,document.lastVersion+1,input);
@@ -114,6 +114,18 @@ export class DocumentsService {
       return this.detailIn(session,id);
     });
   }
+  withdraw(principal:Principal,tenant:string|undefined,id:string,versionId:string,input:WithdrawDocumentDto) {
+    return this.database.withTenant(principal,tenant,async session=>{
+      this.write(session);const document=await this.lock(session,id);const version=await this.version(session,id,versionId,input.revision);
+      if(version.status!=='published')throw new ConflictException('Seule la version actuellement publiée peut être retirée.');
+      if(version.number!==document.lastVersion)throw new ConflictException('Terminez ou retournez le circuit de la nouvelle version avant de retirer la publication.');
+      const workflow=await session.db.query("SELECT 1 FROM app.document_versions WHERE document_id=$1 AND status IN ('draft','in_review','pending_approval') LIMIT 1",[id]);
+      if(workflow.rowCount)throw new ConflictException('Terminez ou retournez le circuit de la nouvelle version avant de retirer la publication.');
+      await session.db.query("UPDATE app.document_versions SET status='withdrawn',decision_note=$2,revision=revision+1 WHERE tenant_id=$1 AND id=$3",[session.tenant.id,input.reason,versionId]);
+      await session.db.query('UPDATE app.documents SET updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',[session.tenant.id,id]);
+      return this.detailIn(session,id);
+    });
+  }
   acknowledge(principal: Principal,tenant: string|undefined,id: string,versionId: string) {
     return this.database.withTenant(principal,tenant,async session=>{
       // Publication and replacement also lock the document first: no acknowledgement of a just-archived version.
@@ -133,7 +145,7 @@ export class DocumentsService {
       if(!version.rows[0])throw new NotFoundException('Version introuvable.');
       const allowed=await session.db.query('SELECT identity.can_write_site($1,$2) AS allowed',[session.tenant.id,version.rows[0].siteId]);
       if(!allowed.rows[0].allowed)throw new ForbiddenException('Vous ne pouvez pas consulter les lectures de ce site.');
-      if(!['published','archived'].includes(version.rows[0].status))throw new ConflictException('Cette version n’a pas été publiée.');
+      if(!['published','archived','withdrawn'].includes(version.rows[0].status))throw new ConflictException('Cette version n’a pas été publiée.');
       const args=[session.tenant.id,versionId];
       const count=await session.db.query('SELECT count(*)::int AS total FROM app.document_receipts WHERE tenant_id=$1 AND version_id=$2',args);
       const result=await session.db.query(`SELECT r.user_id AS "userId",u.name AS "userName",r.acknowledged_at AS "acknowledgedAt"

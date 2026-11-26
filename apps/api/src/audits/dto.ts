@@ -52,3 +52,41 @@ export class AuditQuery {
 export class AuditProgrammeQuery extends OmitType(AuditQuery,['limit','offset','year','month'] as const) {
   @ApiProperty({minimum:2000,maximum:2100}) @Type(()=>Number) @IsInt() @Min(2000) @Max(2100) year!:number;
 }
+export class AuditProgrammeDto {
+  @ApiProperty({format:'uuid'}) @IsUUID() siteId!:string;
+  @ApiProperty({minimum:2000,maximum:2100}) @Type(()=>Number) @IsInt() @Min(2000) @Max(2100) year!:number;
+  @ApiProperty({maxLength:4000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(4000) objectives!:string;
+  @ApiProperty({maxLength:4000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(4000) criteria!:string;
+  @ApiProperty({maxLength:4000}) @IsString() @MaxLength(4000) resources='';
+  @ApiProperty({pattern:'^\\d{1,12}(\\.\\d{1,2})?$'}) @Matches(/^\d{1,12}(\.\d{1,2})?$/) budgetAmount='0';
+  @ApiProperty({enum:['XOF','XAF','MAD','EUR','USD','GBP']}) @IsIn(['XOF','XAF','MAD','EUR','USD','GBP']) budgetCurrency!:'XOF'|'XAF'|'MAD'|'EUR'|'USD'|'GBP';
+  @ApiProperty({type:[String],maxItems:200}) @IsArray() @ArrayMaxSize(200) @ArrayUnique() @IsUUID(undefined,{each:true}) auditIds!:string[];
+}
+export class AuditProgrammeRevisionDto extends AuditProgrammeDto {
+  @ApiProperty({minimum:1}) @IsInt() @Min(1) expectedRevision!:number;
+}
+export class AuditProgrammeDraftDto extends AuditProgrammeDto {
+  @ApiProperty({minimum:1}) @IsInt() @Min(1) expectedRevision!:number;
+}
+export class AuditProgrammeDecisionDto {
+  @ApiProperty({enum:['approve','return']}) @IsIn(['approve','return']) decision!:'approve'|'return';
+  @ApiProperty({maxLength:4000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(4000) note!:string;
+}
+export class AuditTeamMemberDto {
+  @ApiProperty({format:'uuid'}) @IsUUID() userId!:string;
+  @ApiProperty({enum:['co_auditor','technical_expert','observer','translator']}) @IsIn(['co_auditor','technical_expert','observer','translator']) role!:'co_auditor'|'technical_expert'|'observer'|'translator';
+  @ApiPropertyOptional({maxLength:2000}) @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) reason?:string;
+}
+export class AuditTeamMemberUpdateDto {
+  @ApiProperty({minimum:1}) @IsInt() @Min(1) expectedVersion!:number;
+  @ApiProperty({enum:['co_auditor','technical_expert','observer','translator']}) @IsIn(['co_auditor','technical_expert','observer','translator']) role!:'co_auditor'|'technical_expert'|'observer'|'translator';
+  @ApiProperty({enum:['active','inactive']}) @IsIn(['active','inactive']) status!:'active'|'inactive';
+  @ApiProperty({maxLength:2000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) reason!:string;
+}
+export class AuditReportDistributionDto {
+  @ApiProperty({type:[String],maxItems:100}) @IsArray() @ArrayMaxSize(100) @ArrayUnique() @IsUUID(undefined,{each:true}) recipientIds!:string[];
+}
+export class AuditReportCancellationDto {
+  @ApiProperty({maxLength:2000}) @Transform(trim) @IsString() @MinLength(1) @MaxLength(2000) reason!:string;
+  @ApiProperty({format:'uuid'}) @IsUUID() requestKey!:string;
+}

@@ -51,9 +51,23 @@ export function useWorkspace() {
       const tenant = me.tenants.find(item => item.id === selectedTenant) || me.tenants[0];
       if (!tenant) throw new Error('Aucune organisation n’est associée à votre compte.');
       const workspace = await api<WorkspaceContext>('context',tenant.id,{ signal });
-      // Load up to 100 records in this first foundation increment.
-      const result = await api<ActionList>('actions?limit=100',tenant.id,{ signal });
-      if (!signal?.aborted && generation === loadGeneration.current) { activeTenant.current=workspace.tenant.id; setContext(workspace); setActions(result.items); }
+      // Open the workspace as soon as access is confirmed. Loading the action
+      // list is a separate request and must not keep the entire app on its
+      // initial access-check screen.
+      if (signal?.aborted || generation !== loadGeneration.current) return;
+      activeTenant.current=workspace.tenant.id;
+      setContext(workspace);
+      setLoading(false);
+
+      // Load up to 100 records in this first foundation increment. A failure
+      // here should not discard a workspace whose access was already verified.
+      try {
+        const result = await api<ActionList>('actions?limit=100',tenant.id,{ signal });
+        if (!signal?.aborted && generation === loadGeneration.current) setActions(result.items);
+      } catch (actionError) {
+        if (signal?.aborted || generation !== loadGeneration.current) return;
+        setError(actionError instanceof Error ? `Votre espace est ouvert, mais les actions n’ont pas pu être chargées : ${actionError.message}` : 'Votre espace est ouvert, mais les actions n’ont pas pu être chargées.');
+      }
     } catch (e) {
       if (signal?.aborted || generation !== loadGeneration.current) return;
       setContext(null); setActions([]);

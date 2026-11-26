@@ -1,0 +1,82 @@
+name: sentinel-local
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: sentinelle
+      POSTGRES_USER: sentinelle_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.sentinel}
+    volumes:
+      - sentinel-local-postgres:/var/lib/postgresql/data
+      - ./database/local-init.sql:/docker-entrypoint-initdb.d/00-local-role.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinelle_owner -d sentinelle"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks: [sentinel]
+
+  db-setup:
+    image: postgres:17-alpine
+    entrypoint: ["sh", "-c"]
+    command: ["psql -v ON_ERROR_STOP=1 -U sentinelle_owner -d sentinelle -c \"ALTER ROLE sentinelle_app WITH PASSWORD '$$APP_DATABASE_PASSWORD'\""]
+    env_file: .env.sentinel
+    environment:
+      PGHOST: postgres
+      PGUSER: sentinelle_owner
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: sentinelle
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [sentinel]
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.sentinel
+      target: build
+    command: npm run db:migrate
+    env_file: .env.sentinel
+    environment:
+      DATABASE_ADMIN_URL: postgresql://sentinelle_owner:${POSTGRES_PASSWORD}@postgres:5432/sentinelle
+      DATABASE_URL: postgresql://sentinelle_app:${APP_DATABASE_PASSWORD}@postgres:5432/sentinelle
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+    networks: [sentinel]
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.sentinel
+    env_file: .env.sentinel
+    command: ["sh", "-c", "env NODE_ENV=development API_HOST=127.0.0.1 DEV_AUTH_ENABLED=true npm run start -w @sentinelle/api & env NODE_ENV=production npm run start -w @sentinelle/web"]
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 4000
+      INTERNAL_API_URL: http://127.0.0.1:4000
+      DATABASE_URL: postgresql://sentinelle_app:${APP_DATABASE_PASSWORD}@postgres:5432/sentinelle
+      PUBLIC_WEB_URL: https://84.247.137.178:3015
+      CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
+    ports:
+      - "127.0.0.1:3016:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [sentinel]
+
+  clamav:
+    profiles: [storage]
+    image: clamav/clamav:1.5
+    restart: unless-stopped
+    networks: [sentinel]
+
+networks:
+  sentinel:
+    name: sentinel-local-network
+
+volumes:
+  sentinel-local-postgres:
+    name: sentinel-local-postgres

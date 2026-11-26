@@ -1,0 +1,58 @@
+-- Evidence on confidential ethics cases remains visible only to assigned investigators.
+ALTER TABLE app.ethics_confidential_cases ADD CONSTRAINT ethics_confidential_case_attachment_scope UNIQUE(tenant_id,id,site_id);
+ALTER TABLE app.attachments ADD COLUMN ethics_confidential_case_id uuid;
+ALTER TABLE app.attachments DROP CONSTRAINT attachments_one_parent;
+ALTER TABLE app.attachments ADD CONSTRAINT attachments_one_parent CHECK(num_nonnulls(document_version_id,report_id,audit_id,control_test_id,auditor_qualification_id,competency_record_id,equipment_event_id,supplier_evaluation_id,safety_ppe_record_id,record_comment_id,action_comment_id,food_safety_control_check_id,food_safety_lab_result_id,food_safety_prerequisite_record_id,food_safety_recall_event_id,ethics_confidential_case_id)=1);
+ALTER TABLE app.attachments ADD CONSTRAINT attachments_ethics_confidential_case_scope FOREIGN KEY(tenant_id,ethics_confidential_case_id,site_id) REFERENCES app.ethics_confidential_cases(tenant_id,id,site_id);
+CREATE INDEX attachments_ethics_confidential_case_idx ON app.attachments(tenant_id,ethics_confidential_case_id,status);
+
+CREATE FUNCTION app.can_read_file_parent(target_tenant uuid,target_site uuid,target_version uuid,target_report uuid,target_audit uuid,target_control_test uuid,target_qualification uuid,target_competency uuid,target_equipment_event uuid,target_supplier_evaluation uuid,target_safety_ppe_record uuid,target_record_comment uuid,target_action_comment uuid,target_food_safety_check uuid,target_food_safety_lab_result uuid,target_food_safety_prp_record uuid,target_food_safety_recall_event uuid,target_ethics_confidential_case uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT app.can_read_file_parent($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+ OR ($18 IS NOT NULL AND identity.has_site_access($1,$2) AND app.is_ethics_confidential_investigator($1,$18,identity.actor_id()) AND EXISTS(SELECT 1 FROM app.ethics_confidential_cases c WHERE c.tenant_id=$1 AND c.site_id=$2 AND c.id=$18))
+$$;
+CREATE FUNCTION app.can_manage_file_parent(target_tenant uuid,target_site uuid,target_version uuid,target_report uuid,target_audit uuid,target_control_test uuid,target_qualification uuid,target_competency uuid,target_equipment_event uuid,target_supplier_evaluation uuid,target_safety_ppe_record uuid,target_record_comment uuid,target_action_comment uuid,target_food_safety_check uuid,target_food_safety_lab_result uuid,target_food_safety_prp_record uuid,target_food_safety_recall_event uuid,target_ethics_confidential_case uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT app.can_manage_file_parent($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+ OR ($18 IS NOT NULL AND app.is_ethics_confidential_investigator($1,$18,identity.actor_id()) AND identity.can_write_site($1,$2) AND EXISTS(SELECT 1 FROM app.ethics_confidential_cases c WHERE c.tenant_id=$1 AND c.site_id=$2 AND c.id=$18 AND c.status<>'closed'))
+$$;
+CREATE FUNCTION app.lock_file_parent(target_tenant uuid,target_version uuid,target_report uuid,target_audit uuid,target_control_test uuid,target_qualification uuid,target_competency uuid,target_equipment_event uuid,target_supplier_evaluation uuid,target_safety_ppe_record uuid,target_record_comment uuid,target_action_comment uuid,target_food_safety_check uuid,target_food_safety_lab_result uuid,target_food_safety_prp_record uuid,target_food_safety_recall_event uuid,target_ethics_confidential_case uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF $17 IS NOT NULL THEN PERFORM 1 FROM app.ethics_confidential_cases c WHERE c.tenant_id=$1 AND c.id=$17 AND app.is_ethics_confidential_investigator($1,c.id,identity.actor_id()) AND identity.can_write_site(c.tenant_id,c.site_id) FOR UPDATE; IF NOT FOUND THEN RAISE EXCEPTION 'File parent unavailable' USING ERRCODE='42501'; END IF; RETURN; END IF;
+ PERFORM app.lock_file_parent($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16);
+END $$;
+
+CREATE FUNCTION app.file_manifest(target_tenant uuid,target_version uuid,target_report uuid,target_audit uuid,target_control_test uuid,target_qualification uuid,target_competency uuid,target_equipment_event uuid,target_supplier_evaluation uuid,target_safety_ppe_record uuid,target_record_comment uuid,target_action_comment uuid,target_food_safety_check uuid,target_food_safety_lab_result uuid,target_food_safety_prp_record uuid,target_food_safety_recall_event uuid,target_ethics_confidential_case uuid) RETURNS text
+LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT encode(sha256(convert_to(coalesce(jsonb_agg(jsonb_build_object('id',id,'filename',filename,'size',size,'mimeType',mime_type,'sha256',sha256) ORDER BY id)::text,'[]'),'UTF8')),'hex')
+ FROM app.attachments WHERE tenant_id=$1 AND (document_version_id=$2 OR report_id=$3 OR audit_id=$4 OR control_test_id=$5 OR auditor_qualification_id=$6 OR competency_record_id=$7 OR equipment_event_id=$8 OR supplier_evaluation_id=$9 OR safety_ppe_record_id=$10 OR record_comment_id=$11 OR action_comment_id=$12 OR food_safety_control_check_id=$13 OR food_safety_lab_result_id=$14 OR food_safety_prerequisite_record_id=$15 OR food_safety_recall_event_id=$16 OR ethics_confidential_case_id=$17) AND status='ready'
+$$;
+
+CREATE OR REPLACE FUNCTION app.guard_attachment() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE active_files integer;
+BEGIN
+ PERFORM app.lock_file_parent(NEW.tenant_id,NEW.document_version_id,NEW.report_id,NEW.audit_id,NEW.control_test_id,NEW.auditor_qualification_id,NEW.competency_record_id,NEW.equipment_event_id,NEW.supplier_evaluation_id,NEW.safety_ppe_record_id,NEW.record_comment_id,NEW.action_comment_id,NEW.food_safety_control_check_id,NEW.food_safety_lab_result_id,NEW.food_safety_prerequisite_record_id,NEW.food_safety_recall_event_id,NEW.ethics_confidential_case_id);
+ IF NOT app.can_manage_file_parent(NEW.tenant_id,NEW.site_id,NEW.document_version_id,NEW.report_id,NEW.audit_id,NEW.control_test_id,NEW.auditor_qualification_id,NEW.competency_record_id,NEW.equipment_event_id,NEW.supplier_evaluation_id,NEW.safety_ppe_record_id,NEW.record_comment_id,NEW.action_comment_id,NEW.food_safety_control_check_id,NEW.food_safety_lab_result_id,NEW.food_safety_prerequisite_record_id,NEW.food_safety_recall_event_id,NEW.ethics_confidential_case_id) THEN RAISE EXCEPTION 'File parent is immutable or unavailable' USING ERRCODE='42501'; END IF;
+ IF TG_OP='INSERT' THEN
+  SELECT count(*) INTO active_files FROM app.attachments WHERE tenant_id=NEW.tenant_id AND (document_version_id=NEW.document_version_id OR report_id=NEW.report_id OR audit_id=NEW.audit_id OR control_test_id=NEW.control_test_id OR auditor_qualification_id=NEW.auditor_qualification_id OR competency_record_id=NEW.competency_record_id OR equipment_event_id=NEW.equipment_event_id OR supplier_evaluation_id=NEW.supplier_evaluation_id OR safety_ppe_record_id=NEW.safety_ppe_record_id OR record_comment_id=NEW.record_comment_id OR action_comment_id=NEW.action_comment_id OR food_safety_control_check_id=NEW.food_safety_control_check_id OR food_safety_lab_result_id=NEW.food_safety_lab_result_id OR food_safety_prerequisite_record_id=NEW.food_safety_prerequisite_record_id OR food_safety_recall_event_id=NEW.food_safety_recall_event_id OR ethics_confidential_case_id=NEW.ethics_confidential_case_id) AND status IN ('pending','ready');
+  IF active_files>=20 THEN RAISE EXCEPTION 'Maximum number of attachments reached' USING ERRCODE='23514'; END IF;
+ ELSE
+  IF OLD.status='deleted' OR (OLD.status IN ('ready','rejected') AND NEW.status<>'deleted') OR (OLD.status='pending' AND NEW.status NOT IN ('ready','rejected','deleted')) THEN RAISE EXCEPTION 'Invalid attachment transition' USING ERRCODE='23514'; END IF;
+  IF OLD.object_key IS NOT NULL AND NEW.object_key IS DISTINCT FROM OLD.object_key THEN RAISE EXCEPTION 'Verified file identity is immutable' USING ERRCODE='23514'; END IF;
+  NEW.revision:=OLD.revision+1;
+ END IF;
+ RETURN NEW;
+END $$;
+
+DROP POLICY attachments_read ON app.attachments;
+CREATE POLICY attachments_read ON app.attachments FOR SELECT USING(app.can_read_file_parent(tenant_id,site_id,document_version_id,report_id,audit_id,control_test_id,auditor_qualification_id,competency_record_id,equipment_event_id,supplier_evaluation_id,safety_ppe_record_id,record_comment_id,action_comment_id,food_safety_control_check_id,food_safety_lab_result_id,food_safety_prerequisite_record_id,food_safety_recall_event_id,ethics_confidential_case_id) AND (status='ready' OR (status='deleted' AND food_safety_recall_event_id IS NOT NULL) OR created_by=identity.actor_id() OR app.can_manage_file_parent(tenant_id,site_id,document_version_id,report_id,audit_id,control_test_id,auditor_qualification_id,competency_record_id,equipment_event_id,supplier_evaluation_id,safety_ppe_record_id,record_comment_id,action_comment_id,food_safety_control_check_id,food_safety_lab_result_id,food_safety_prerequisite_record_id,food_safety_recall_event_id,ethics_confidential_case_id)));
+DROP POLICY attachments_create ON app.attachments;
+CREATE POLICY attachments_create ON app.attachments FOR INSERT WITH CHECK(created_by=identity.actor_id() AND app.can_manage_file_parent(tenant_id,site_id,document_version_id,report_id,audit_id,control_test_id,auditor_qualification_id,competency_record_id,equipment_event_id,supplier_evaluation_id,safety_ppe_record_id,record_comment_id,action_comment_id,food_safety_control_check_id,food_safety_lab_result_id,food_safety_prerequisite_record_id,food_safety_recall_event_id,ethics_confidential_case_id));
+DROP POLICY attachments_update ON app.attachments;
+CREATE POLICY attachments_update ON app.attachments FOR UPDATE USING(app.can_manage_file_parent(tenant_id,site_id,document_version_id,report_id,audit_id,control_test_id,auditor_qualification_id,competency_record_id,equipment_event_id,supplier_evaluation_id,safety_ppe_record_id,record_comment_id,action_comment_id,food_safety_control_check_id,food_safety_lab_result_id,food_safety_prerequisite_record_id,food_safety_recall_event_id,ethics_confidential_case_id) AND (created_by=identity.actor_id() OR identity.can_write_site(tenant_id,site_id))) WITH CHECK(app.can_manage_file_parent(tenant_id,site_id,document_version_id,report_id,audit_id,control_test_id,auditor_qualification_id,competency_record_id,equipment_event_id,supplier_evaluation_id,safety_ppe_record_id,record_comment_id,action_comment_id,food_safety_control_check_id,food_safety_lab_result_id,food_safety_prerequisite_record_id,food_safety_recall_event_id,ethics_confidential_case_id));
+
+REVOKE ALL ON FUNCTION app.can_read_file_parent(uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid),app.can_manage_file_parent(uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid),app.lock_file_parent(uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid),app.file_manifest(uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT INSERT(ethics_confidential_case_id) ON app.attachments TO sentinelle_app;
+GRANT EXECUTE ON FUNCTION app.can_read_file_parent(uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid),app.can_manage_file_parent(uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid),app.lock_file_parent(uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid) TO sentinelle_app;
+GRANT EXECUTE ON FUNCTION app.file_manifest(uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid) TO sentinelle_app;

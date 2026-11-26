@@ -7,7 +7,7 @@ before(async()=>{if(!process.env.S3_BUCKET||!process.env.S3_ENDPOINT)throw new E
 after(async()=>{if(api)await api.close();});
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 async function draft(auth){
-  const response=await api.request('documents',auth,{method:'POST',body:JSON.stringify({code:`STORAGE-${randomUUID()}`,title:'Document et preuves',siteId:'30000000-0000-4000-8000-000000000001',content:'Procédure de test',reviewerId:'20000000-0000-4000-8000-000000000003',approverId:'20000000-0000-4000-8000-000000000005'})});
+  const response=await api.request('documents',auth,{method:'POST',body:JSON.stringify({code:`STORAGE-${randomUUID().replaceAll('-','').slice(0,8).toUpperCase()}`,title:'Document et preuves',siteId:'30000000-0000-4000-8000-000000000001',content:'Procédure de test',reviewerId:'20000000-0000-4000-8000-000000000003',approverId:'20000000-0000-4000-8000-000000000005'})});
   assert.equal(response.status,201);return response.json();
 }
 async function ticket(auth,parent,bytes,change={}){

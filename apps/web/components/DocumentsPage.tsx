@@ -6,8 +6,10 @@ import type { DocumentCommand, DocumentDetail, DocumentEvent, DocumentStatus, Do
 import { api } from '../lib/use-workspace';
 import AttachmentsPanel from './AttachmentsPanel';
 import DocumentDistribution from './DocumentDistribution';
+import ActionDiscussion from './ActionDiscussion';
+import GuidedForm, { WizardPage } from './ui/GuidedForm';
 
-const labels: Record<DocumentStatus,string> = { draft: 'Brouillon', in_review: 'En vérification', pending_approval: 'À approuver', published: 'Publié', rejected: 'À reprendre', archived: 'Archivé' };
+const labels: Record<DocumentStatus,string> = { draft: 'Brouillon', in_review: 'En vérification', pending_approval: 'À approuver', published: 'Publié', rejected: 'À reprendre', archived: 'Archivé', withdrawn: 'Retiré' };
 const message = (error: unknown) => error instanceof Error ? error.message : 'Une erreur est survenue.';
 
 export default function DocumentsPage({ context,siteName,initialDocumentId }: { context: WorkspaceContext; siteName: string; initialDocumentId?:string }) {
@@ -26,6 +28,7 @@ export default function DocumentsPage({ context,siteName,initialDocumentId }: { 
   const [draftSite,setDraftSite] = useState(context.sites.find(site=>site.name===siteName)?.id || context.sites[0]?.id || '');
   const [history,setHistory] = useState<DocumentEvent[] | null>(null);
   const [receipts,setReceipts] = useState<{items:{userId:string;userName:string|null;acknowledgedAt:string}[];total:number;offset:number}|null>(null);
+  const [recordDiscussion,setRecordDiscussion] = useState(false);
   const selection = useRef(0);
   const listScope=useRef('');
   const tenant = context.tenant.id;
@@ -53,7 +56,7 @@ export default function DocumentsPage({ context,siteName,initialDocumentId }: { 
 
   async function openDocument(id: string) {
     const request = ++selection.current;
-    setError(''); setHistory(null); setReceipts(null); setDetail(null);
+    setError(''); setHistory(null); setReceipts(null); setRecordDiscussion(false); setDetail(null);
     try {
       const saved = await api<DocumentDetail>(`documents/${id}`,tenant);
       if (request===selection.current) { setDetail(saved); setSelectedVersion(saved.versions[0]?.id || ''); }
@@ -80,6 +83,11 @@ export default function DocumentsPage({ context,siteName,initialDocumentId }: { 
     if (command==='reject') { note=window.prompt('Motif du retour à l’auteur :')?.trim(); if (!note) return; }
     else if (!window.confirm(command==='approve' ? 'J’approuve cette version et autorise sa publication sous mon identité.' : command==='verify' ? 'Je confirme avoir vérifié cette version.' : 'Soumettre cette version ? Son contenu sera figé.')) return;
     await mutate(`documents/${detail.document.id}/versions/${version.id}/decisions`,{ revision: version.revision,command,...(note ? { note } : {}) });
+  }
+  async function withdrawVersion(){
+    if(!detail||!version||version.status!=='published')return;
+    const reason=window.prompt('Motif du retrait de cette publication :')?.trim();if(!reason)return;
+    await mutate(`documents/${detail.document.id}/versions/${version.id}/withdrawals`,{revision:version.revision,reason});
   }
   async function refreshFiles() {
     if(!detail)return;const id=detail.document.id,request=selection.current;
@@ -124,7 +132,9 @@ export default function DocumentsPage({ context,siteName,initialDocumentId }: { 
             {context.canWrite && version.status==='in_review' && version.reviewerId===context.actor.id && <><button className="button" disabled={pending||fileBusy} onClick={()=>void decide('reject')}>Retourner à l’auteur</button><button className="button button-primary" disabled={pending||fileBusy} onClick={()=>void decide('verify')}><Check size={14} /> Vérifier</button></>}
             {context.canWrite && version.status==='pending_approval' && version.approverId===context.actor.id && <><button className="button" disabled={pending||fileBusy} onClick={()=>void decide('reject')}>Retourner à l’auteur</button><button className="button button-primary" disabled={pending||fileBusy} onClick={()=>void decide('approve')}><ShieldCheck size={14} /> Approuver et publier</button></>}
             {version.status==='published' && <button className="button button-primary" disabled={pending||fileBusy || version.acknowledged} onClick={()=>{ if(window.confirm('Je confirme avoir pris connaissance de cette version.')) void mutate(`documents/${detail.document.id}/versions/${version.id}/acknowledgements`,{}); }}><Check size={14} /> {version.acknowledged ? 'Lecture confirmée' : 'Confirmer ma lecture'}</button>}
+            {context.canWrite&&version.status==='published'&&<button className="button button-outline" disabled={pending||fileBusy} onClick={()=>void withdrawVersion()}>Retirer la publication</button>}
             {context.canWrite&&['published','archived'].includes(version.status)&&<button className="button" disabled={pending||fileBusy} onClick={()=>void showReceipts()}>Lectures confirmées</button>}
+            <button className="button button-outline" disabled={pending||fileBusy} onClick={()=>setRecordDiscussion(true)}>Commentaires du document</button>
             <button className="button" disabled={pending||fileBusy} onClick={()=>void showHistory()}><Clock3 size={14} /> Historique</button>
           </div>
           <div className="document-evidence"><span>Empreinte SHA-256</span><code>{version.contentSha256}</code><span>Empreinte du manifeste des pièces jointes</span><code>{version.attachmentsSha256}</code>{version.reviewedAt && <span>Vérifié le {new Date(version.reviewedAt).toLocaleString('fr-FR')}</span>}{version.approvedAt && <span>Approuvé le {new Date(version.approvedAt).toLocaleString('fr-FR')}</span>}</div>
@@ -134,15 +144,26 @@ export default function DocumentsPage({ context,siteName,initialDocumentId }: { 
         </>}
       </section>
     </div>
-    {form && <div className="modal-backdrop"><form className="modal document-form" role="dialog" aria-modal="true" aria-labelledby="document-form-title" onSubmit={e=>{
+    {form && <div className="modal-backdrop"><GuidedForm className="modal document-form" title={form==='create'?'Nouveau document':'Nouvelle version'} description="Préparez le contenu puis choisissez les personnes chargées de la revue et de l’approbation." busy={pending||fileBusy} error={error} onCancel={()=>setForm(null)} submitLabel="Créer le brouillon" submittingLabel="Enregistrement…" onSubmit={e=>{
       e.preventDefault(); const values=new FormData(e.currentTarget);
       const input={ content:String(values.get('content')),reviewerId:String(values.get('reviewerId')),approverId:String(values.get('approverId')) };
       if (form==='create') void mutate('documents',{ ...input,code:String(values.get('code')),title:String(values.get('title')),siteId:String(values.get('siteId')) });
       else if(detail) void mutate(`documents/${detail.document.id}/versions`,{ ...input,expectedLastVersion:detail.document.lastVersion });
-    }}><button className="modal-close" type="button" disabled={pending||fileBusy} aria-label="Fermer" onClick={()=>setForm(null)}><X size={18} /></button><div className="section-kicker">GESTION DOCUMENTAIRE</div><h2 id="document-form-title">{form==='create' ? 'Nouveau document' : 'Nouvelle version'}</h2>{form==='version'&&<p className="attachments-hint">Les pièces jointes doivent être ajoutées à cette nouvelle version avant sa soumission.</p>}<p className="modal-reference">Choisissez deux responsables habilités, différents de l’auteur et l’un de l’autre.</p>{error && <p className="document-error" role="alert">{error}</p>}
-      {form==='create' && <><div className="field-pair"><label className="field-label">Code<input name="code" required maxLength={50} pattern="[A-Z0-9][A-Z0-9._\-]*" placeholder="PRO-QUA-001" /></label><label className="field-label">Site<select name="siteId" required value={draftSite} onChange={e=>setDraftSite(e.target.value)}>{context.sites.map(site=><option key={site.id} value={site.id}>{site.name}</option>)}</select></label></div><label className="field-label">Titre<input name="title" required maxLength={200} /></label></>}
-      <div className="field-pair"><label className="field-label">Vérificateur<select key={`review-${draftSite}-${form}`} required name="reviewerId" defaultValue=""><option value="" disabled>Choisir</option>{eligibleReviewers.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</select></label><label className="field-label">Approbateur<select key={`approve-${draftSite}-${form}`} required name="approverId" defaultValue=""><option value="" disabled>Choisir</option>{eligibleReviewers.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</select></label></div>
-      <label className="field-label">Contenu texte<textarea name="content" required maxLength={15000} rows={8} defaultValue={form==='version' ? version?.content : ''} /></label><div className="modal-actions"><button type="button" className="button" disabled={pending||fileBusy} onClick={()=>setForm(null)}>Annuler</button><button className="button button-primary" disabled={pending||fileBusy}>{pending ? 'Enregistrement…' : 'Créer le brouillon'}</button></div>
-    </form></div>}
+    }}>
+      {form==='create'&&<WizardPage title="Identification" description="Attribuez une référence et rattachez le document au bon site.">
+        <div className="section-kicker">GESTION DOCUMENTAIRE</div>
+        <div className="field-pair"><label className="field-label">Code<input name="code" required maxLength={50} pattern="[A-Z0-9][A-Z0-9._\-]*" placeholder="PRO-QUA-001"/></label><label className="field-label">Site<select name="siteId" required value={draftSite} onChange={e=>setDraftSite(e.target.value)}>{context.sites.map(site=><option key={site.id} value={site.id}>{site.name}</option>)}</select></label></div>
+        <label className="field-label">Titre<input name="title" required maxLength={200}/></label>
+      </WizardPage>}
+      <WizardPage title="Revue et approbation" description="Choisissez deux responsables habilités, différents de l’auteur et l’un de l’autre.">
+        {form==='version'&&<p className="attachments-hint">Les pièces jointes doivent être ajoutées à cette nouvelle version avant sa soumission.</p>}
+        {error&&<p className="document-error" role="alert">{error}</p>}
+        <div className="field-pair"><label className="field-label">Vérificateur<select key={`review-${draftSite}-${form}`} required name="reviewerId" defaultValue=""><option value="" disabled>Choisir</option>{eligibleReviewers.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</select></label><label className="field-label">Approbateur<select key={`approve-${draftSite}-${form}`} required name="approverId" defaultValue=""><option value="" disabled>Choisir</option>{eligibleReviewers.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</select></label></div>
+      </WizardPage>
+      <WizardPage title="Contenu" description="Rédigez le contenu du brouillon. Vous pourrez ajouter les pièces justificatives après sa création.">
+        <label className="field-label">Contenu texte<textarea name="content" required maxLength={15000} rows={8} defaultValue={form==='version'?version?.content:''}/></label>
+      </WizardPage>
+    </GuidedForm></div>}
+    {recordDiscussion&&detail&&<ActionDiscussion key={`document-${detail.document.id}`} context={context} actionId={detail.document.id} targetType="document" title={detail.document.title} onClose={()=>setRecordDiscussion(false)}/>}
   </div>;
 }

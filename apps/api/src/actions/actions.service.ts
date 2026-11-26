@@ -16,7 +16,10 @@ export class ActionsService {
   async list(principal: Principal, tenant: string | undefined, query: ActionQuery): Promise<ActionList> {
     return this.database.withTenant(principal, tenant, async ({ db, tenant: scope }) => {
       const conditions = `WHERE a.tenant_id=$1 AND ($2::uuid IS NULL OR a.site_id=$2) AND ($3::text IS NULL OR a.status=$3)
-        AND ($4::text='' OR strpos(lower(a.title),lower($4))>0)`;
+        AND ($4::text='' OR ((a.hls_diagnostic_clause_id IS NULL OR EXISTS(SELECT 1 FROM app.hls_diagnostic_clauses readable_clause WHERE readable_clause.tenant_id=a.tenant_id AND readable_clause.id=a.hls_diagnostic_clause_id)) AND strpos(lower(a.title),lower($4))>0) OR (a.hls_diagnostic_clause_id IS NULL AND strpos(lower(a.origin),lower($4))>0) OR EXISTS(
+          SELECT 1 FROM app.hls_diagnostic_clauses c JOIN app.hls_diagnostics d ON d.tenant_id=c.tenant_id AND d.id=c.diagnostic_id
+          WHERE c.tenant_id=a.tenant_id AND c.id=a.hls_diagnostic_clause_id
+          AND (strpos(lower(c.clause_ref),lower($4))>0 OR strpos(lower(c.title),lower($4))>0 OR strpos(lower(d.standard_title),lower($4))>0)))`;
       const params = [scope.id, query.siteId || null, query.status || null, query.search || ''];
       const count = await db.query(`SELECT count(*)::integer AS total FROM app.actions a ${conditions}`, params);
       const { rows } = await db.query<Action>(`SELECT ${columns} ${joins} ${conditions} ORDER BY a.created_at DESC,a.id LIMIT $5 OFFSET $6`, [...params, query.limit, query.offset]);
@@ -29,7 +32,10 @@ export class ActionsService {
       // One statement provides a consistent snapshot. Never silently truncate.
       const { rows } = await db.query<Action>(`SELECT ${columns} ${joins}
         WHERE a.tenant_id=$1 AND ($2::uuid IS NULL OR a.site_id=$2) AND ($3::text IS NULL OR a.status=$3)
-        AND ($4::text='' OR strpos(lower(a.title),lower($4))>0)
+        AND ($4::text='' OR ((a.hls_diagnostic_clause_id IS NULL OR EXISTS(SELECT 1 FROM app.hls_diagnostic_clauses readable_clause WHERE readable_clause.tenant_id=a.tenant_id AND readable_clause.id=a.hls_diagnostic_clause_id)) AND strpos(lower(a.title),lower($4))>0) OR (a.hls_diagnostic_clause_id IS NULL AND strpos(lower(a.origin),lower($4))>0) OR EXISTS(
+          SELECT 1 FROM app.hls_diagnostic_clauses c JOIN app.hls_diagnostics d ON d.tenant_id=c.tenant_id AND d.id=c.diagnostic_id
+          WHERE c.tenant_id=a.tenant_id AND c.id=a.hls_diagnostic_clause_id
+          AND (strpos(lower(c.clause_ref),lower($4))>0 OR strpos(lower(c.title),lower($4))>0 OR strpos(lower(d.standard_title),lower($4))>0)))
         ORDER BY a.created_at DESC,a.id LIMIT 10001`, params);
       if (rows.length > 10000) throw new BadRequestException('L’export dépasse 10 000 actions. Affinez les filtres par site ou statut.');
       return { items: rows, total: rows.length };
@@ -41,9 +47,11 @@ export class ActionsService {
       const { db, tenant: scope } = session;
       const allowed = await db.query('SELECT identity.can_assign_site($1,$2,$3) AS allowed', [scope.id,input.siteId,input.ownerId]);
       if (!allowed.rows[0].allowed) throw new BadRequestException('The site or assignee is unavailable in this scope.');
+      if ((input.foodSafetySourceKind === undefined) !== (input.foodSafetySourceId === undefined)) throw new BadRequestException('La source alimentaire et son identifiant doivent être fournis ensemble.');
       const id = randomUUID();
-      await db.query(`INSERT INTO app.actions(id,tenant_id,title,site_id,owner_id,priority,origin,due_date)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [id,scope.id,input.title,input.siteId,input.ownerId,input.priority,input.origin || 'Saisie manuelle',input.dueDate || null]);
+      try { await db.query(`INSERT INTO app.actions(id,tenant_id,title,site_id,owner_id,priority,origin,due_date,food_safety_source_kind,food_safety_source_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [id,scope.id,input.title,input.siteId,input.ownerId,input.priority,input.origin || 'Saisie manuelle',input.dueDate || null,input.foodSafetySourceKind||null,input.foodSafetySourceId||null]); }
+      catch(error) { if ((error as {code?:string}).code==='23505') throw new ConflictException('Une action corrective est déjà reliée à cet écart.'); if ((error as {code?:string}).code==='23514') throw new BadRequestException('La source doit être un écart valide du même site.'); throw error; }
       const { rows } = await db.query<Action>(`SELECT ${columns} ${joins} WHERE a.tenant_id=$1 AND a.id=$2`, [scope.id,id]);
       return rows[0];
     });
@@ -94,9 +102,16 @@ export class ActionsService {
     return this.database.withTenant(principal, tenant, async ({ db, tenant: scope }) => {
       const exists = await db.query('SELECT id FROM app.actions WHERE tenant_id=$1 AND id=$2', [scope.id,id]);
       if (!exists.rowCount) throw new NotFoundException('Action not found.');
-      const { rows } = await db.query<AuditEvent>(`SELECT id, action_id AS "actionId", actor_id AS "actorId",operation,
-        occurred_at AS "occurredAt",before_data AS "before",after_data AS "after"
-        FROM app.audit_events WHERE tenant_id=$1 AND action_id=$2 ORDER BY occurred_at DESC,id LIMIT 100`, [scope.id,id]);
+      const { rows } = await db.query<AuditEvent>(`SELECT e.id,e.action_id AS "actionId",e.actor_id AS "actorId",e.operation,
+        e.occurred_at AS "occurredAt",
+        CASE WHEN a.hls_diagnostic_clause_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM app.hls_diagnostic_clauses c WHERE c.tenant_id=a.tenant_id AND c.id=a.hls_diagnostic_clause_id)
+          THEN CASE WHEN e.before_data IS NULL THEN NULL ELSE (e.before_data-'title'-'origin'-'hls_diagnostic_clause_id'-'hlsDiagnosticClauseId')||jsonb_build_object('title','Action de traitement du diagnostic HLS','origin','Diagnostic HLS') END
+          ELSE e.before_data END AS "before",
+        CASE WHEN a.hls_diagnostic_clause_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM app.hls_diagnostic_clauses c WHERE c.tenant_id=a.tenant_id AND c.id=a.hls_diagnostic_clause_id)
+          THEN CASE WHEN e.after_data IS NULL THEN NULL ELSE (e.after_data-'title'-'origin'-'hls_diagnostic_clause_id'-'hlsDiagnosticClauseId')||jsonb_build_object('title','Action de traitement du diagnostic HLS','origin','Diagnostic HLS') END
+          ELSE e.after_data END AS "after"
+        FROM app.audit_events e JOIN app.actions a ON a.tenant_id=e.tenant_id AND a.id=e.action_id
+        WHERE e.tenant_id=$1 AND e.action_id=$2 ORDER BY e.occurred_at DESC,e.id LIMIT 100`, [scope.id,id]);
       return rows;
     });
   }

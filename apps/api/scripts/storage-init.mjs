@@ -1,4 +1,4 @@
-import { S3Client,CreateBucketCommand,HeadBucketCommand,DeleteBucketPolicyCommand,PutBucketLifecycleConfigurationCommand } from '@aws-sdk/client-s3';
+import { S3Client,CreateBucketCommand,HeadBucketCommand,DeleteBucketPolicyCommand,PutBucketCorsCommand,PutBucketLifecycleConfigurationCommand } from '@aws-sdk/client-s3';
 import { readConfig } from '../src/config.mjs';
 const {storage}=readConfig();
 if(process.env.NODE_ENV!=='development'||!storage?.endpoint||!['127.0.0.1','localhost','[::1]'].includes(new URL(storage.endpoint).hostname))throw new Error('Storage initialization is restricted to explicit local development endpoints.');
@@ -9,6 +9,8 @@ try{
   if(!healthy)throw new Error('Local MinIO is not ready. Start docker compose --profile storage up -d minio.');
   try{await client.send(new HeadBucketCommand({Bucket:storage.bucket}));}catch(e){if(e.$metadata?.httpStatusCode!==404)throw e;await client.send(new CreateBucketCommand({Bucket:storage.bucket,...(storage.region==='us-east-1'?{}:{CreateBucketConfiguration:{LocationConstraint:storage.region}})}));}
   try{await client.send(new DeleteBucketPolicyCommand({Bucket:storage.bucket}));}catch(e){if(e.$metadata?.httpStatusCode!==404)throw e;}
+  const publicOrigin=new URL(process.env.PUBLIC_WEB_URL||'http://127.0.0.1:3000').origin;
+  await client.send(new PutBucketCorsCommand({Bucket:storage.bucket,CORSConfiguration:{CORSRules:[{AllowedOrigins:[publicOrigin],AllowedMethods:['GET','HEAD','POST'],AllowedHeaders:['*'],ExposeHeaders:['ETag'],MaxAgeSeconds:300}]}}));
   await client.send(new PutBucketLifecycleConfigurationCommand({Bucket:storage.bucket,LifecycleConfiguration:{Rules:[{ID:'expire-staging',Status:'Enabled',Filter:{Prefix:'staging/'},Expiration:{Days:1}}]}}));
-  console.log('Local private bucket and staging expiry configured. Browser origins are restricted by the Compose MinIO service.');
+  console.log('Private bucket, staging expiry, and the configured browser origin are ready.');
 }finally{client.destroy();}

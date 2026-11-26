@@ -30,7 +30,9 @@ export function readConfig(env = process.env) {
   if(env.S3_BUCKET){
     if(!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(env.S3_BUCKET)||!env.S3_REGION)throw new Error('A valid S3_BUCKET and explicit S3_REGION are required.');
     if(env.S3_ENDPOINT){const endpoint=new URL(env.S3_ENDPOINT);if(endpoint.protocol!=='https:'&&!(development&&endpoint.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(endpoint.hostname)))throw new Error('S3_ENDPOINT requires HTTPS except for local development.');if(endpoint.username||endpoint.password||endpoint.search||endpoint.hash)throw new Error('S3_ENDPOINT must not include credentials, query or fragment.');}
-    storage={bucket:env.S3_BUCKET,region:env.S3_REGION,endpoint:env.S3_ENDPOINT,forcePathStyle:env.S3_FORCE_PATH_STYLE==='true'};
+    if(!env.CLAMAV_HOST||/[\s/\\]/.test(env.CLAMAV_HOST))throw new Error('A valid CLAMAV_HOST is required when S3 storage is enabled; file uploads require antivirus scanning.');
+    const scanPort=Number(env.CLAMAV_PORT||3310);if(!Number.isInteger(scanPort)||scanPort<1||scanPort>65535)throw new Error('Invalid CLAMAV_PORT.');
+    storage={bucket:env.S3_BUCKET,region:env.S3_REGION,endpoint:env.S3_ENDPOINT,forcePathStyle:env.S3_FORCE_PATH_STYLE==='true',scanner:{host:env.CLAMAV_HOST,port:scanPort}};
   }
   return {
     host, port, devAuth, requireMfa, databaseUrl: env.DATABASE_URL,

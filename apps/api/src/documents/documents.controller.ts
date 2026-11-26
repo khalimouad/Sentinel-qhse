@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Quer
 import { ApiBearerAuth, ApiHeader, ApiTags } from '@nestjs/swagger';
 import { IdentityGuard, type AuthenticatedRequest } from '../auth.js';
 import { DocumentsService } from './documents.service.js';
-import { CreateDocumentDto, DecideVersionDto, DocumentQuery, EditVersionDto, NewVersionDto, ReceiptQuery, DocumentDistributionDto, CancelDistributionDto, DocumentReminderDto, DistributionCandidatesQuery } from './dto.js';
+import { CreateDocumentDto, DecideVersionDto, DocumentQuery, EditVersionDto, NewVersionDto, ReceiptQuery, DocumentDistributionDto, CancelDistributionDto, DocumentReminderDto, DistributionCandidatesQuery, WithdrawDocumentDto } from './dto.js';
 
 @ApiTags('Documents') @ApiBearerAuth() @ApiHeader({ name: 'X-Tenant-Id',required: true })
 @Controller('documents') @UseGuards(IdentityGuard)
@@ -14,6 +14,7 @@ export class DocumentsController {
   @Post(':id/versions') version(@Req() req: AuthenticatedRequest,@Headers('x-tenant-id') tenant: string|undefined,@Param('id',new ParseUUIDPipe()) id: string,@Body() input: NewVersionDto) { return this.documents.newVersion(req.principal,tenant,id,input); }
   @Patch(':id/versions/:versionId') edit(@Req() req: AuthenticatedRequest,@Headers('x-tenant-id') tenant: string|undefined,@Param('id',new ParseUUIDPipe()) id: string,@Param('versionId',new ParseUUIDPipe()) version: string,@Body() input: EditVersionDto) { return this.documents.edit(req.principal,tenant,id,version,input); }
   @Post(':id/versions/:versionId/decisions') decide(@Req() req: AuthenticatedRequest,@Headers('x-tenant-id') tenant: string|undefined,@Param('id',new ParseUUIDPipe()) id: string,@Param('versionId',new ParseUUIDPipe()) version: string,@Body() input: DecideVersionDto) { return this.documents.decide(req.principal,tenant,id,version,input); }
+  @Post(':id/versions/:versionId/withdrawals') withdraw(@Req() req:AuthenticatedRequest,@Headers('x-tenant-id') tenant:string|undefined,@Param('id',new ParseUUIDPipe()) id:string,@Param('versionId',new ParseUUIDPipe()) version:string,@Body() input:WithdrawDocumentDto) { return this.documents.withdraw(req.principal,tenant,id,version,input); }
   @Post(':id/versions/:versionId/acknowledgements') acknowledge(@Req() req: AuthenticatedRequest,@Headers('x-tenant-id') tenant: string|undefined,@Param('id',new ParseUUIDPipe()) id: string,@Param('versionId',new ParseUUIDPipe()) version: string) { return this.documents.acknowledge(req.principal,tenant,id,version); }
   @Get(':id/versions/:versionId/acknowledgements') receipts(@Req() req: AuthenticatedRequest,@Headers('x-tenant-id') tenant: string|undefined,@Param('id',new ParseUUIDPipe()) id: string,@Param('versionId',new ParseUUIDPipe()) version: string,@Query() query: ReceiptQuery) { return this.documents.receipts(req.principal,tenant,id,version,query); }
   @Get(':id/versions/:versionId/distribution') distribution(@Req() req:AuthenticatedRequest,@Headers('x-tenant-id') tenant:string|undefined,@Param('id',new ParseUUIDPipe()) id:string,@Param('versionId',new ParseUUIDPipe()) version:string,@Query() query:ReceiptQuery) { return this.documents.distribution(req.principal,tenant,id,version,query); }
