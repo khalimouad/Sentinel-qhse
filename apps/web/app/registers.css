@@ -114,8 +114,8 @@
 .triage-record small { margin-top: 4px; }
 .responsive-register th, .responsive-register td { font-size: 14px; overflow-wrap: anywhere; }
 .record-view .document-detail :is(.document-list-meta, .document-people, .report-facts) { font-size: 14px; }
-.operations-content .module-page .audit-plan-form fieldset { min-inline-size: 0; }
-.operations-content .module-page .audit-plan-form legend { font-size: 17px; }
+.workspace-body .module-page .audit-plan-form fieldset { min-inline-size: 0; }
+.workspace-body .module-page .audit-plan-form legend { font-size: 17px; }
 
 @media (max-width: 767px) {
   .register-filter-bar { grid-template-columns: minmax(0, 1fr) auto; }
@@ -135,8 +135,8 @@
   .responsive-register tbody td:first-child { font-size: 16px; font-weight: 650; }
   .responsive-register tbody td:empty { display: none; }
   .responsive-register tbody td .button { min-height: 44px; margin-block: 4px; white-space: normal; }
-  .operations-content .table-scroll:has(> .responsive-register) { overflow: visible; }
-  .operations-content .table-scroll > .responsive-register { min-width: 0; }
+  .workspace-body .table-scroll:has(> .responsive-register) { overflow: visible; }
+  .workspace-body .table-scroll > .responsive-register { min-width: 0; }
 }
 
 .document-library { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
