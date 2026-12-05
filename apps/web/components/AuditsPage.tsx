@@ -1,4 +1,6 @@
 'use client';
+
+import RecordWorkspace from './ui/RecordWorkspace';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import { ClipboardCheck,Plus,Search } from 'lucide-react';
 import type { AuditChecklistItem,QualityAudit,QualityAuditDetail,QualityAuditList,ReportCurrency,ReportEvent,ReportSeverity,WorkspaceContext } from '@sentinelle/contracts';
@@ -130,11 +132,11 @@ export default function AuditsPage({context,siteName,onOpenReport,initialAuditId
     {creating&&<AuditForm context={context} siteName={siteName} busy={busy} error={error} onCancel={()=>setCreating(false)} onSave={values=>mutate('audits',values)}/>}
     {templatesOpen&&<AuditTemplatesPanel key={`${audit?.id||'library'}.${audit?.standard||''}`} context={context} siteName={siteName} audit={audit} disabled={busy||editingPlan||qualificationDraft} allowApply={!dirty} onBusyChange={setTemplateBusy} onDraftChange={setTemplateDraft} onClose={()=>setTemplatesOpen(false)} onApply={(templateId,replace)=>audit?mutate(`audits/${audit.id}/template`,{revision:audit.revision,templateId,replace}):Promise.resolve()}/>}
     {qualificationsOpen&&<AuditorQualificationsPanel key={`${audit?.id||'registry'}.${audit?.standard||''}`} context={context} siteName={siteName} audit={audit} disabled={busy||editingPlan||templateDraft} onBusyChange={setQualificationBusy} onDraftChange={setQualificationDraft} onClose={()=>setQualificationsOpen(false)} onChanged={refreshQualification}/>}
-    <div className="documents-layout">
+    <RecordWorkspace recordId={audit?.id}>
       <section className="panel documents-list" aria-label="Liste des audits">
         <label className="documents-toolbar"><Search size={14}/><input aria-label="Rechercher un audit" placeholder="Titre ou référentiel…" value={search} disabled={busy} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label>
         <label className="report-filter">Statut<select value={status} disabled={busy} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">Tous</option>{Object.entries(states).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-        {loading?<p className="documents-empty" role="status">Chargement…</p>:list.items.length?list.items.map(item=><button type="button" disabled={busy} key={item.id} className={`document-list-item ${audit?.id===item.id?'selected':''}`} onClick={()=>void open(item.id)}><span className="document-code">{item.standard}</span><b>{item.title}</b><span className="document-list-meta">{item.siteName} · {item.startsOn}<span className={`document-status status-${item.status}`}>{states[item.status]}</span></span></button>):<p className="documents-empty">Aucun audit dans ce périmètre.</p>}
+        {loading?<p className="documents-empty" role="status">Chargement…</p>:list.items.length?list.items.map(item=><button data-record-id={item.id} type="button" disabled={busy} key={item.id} className={`document-list-item ${audit?.id===item.id?'selected':''}`} onClick={()=>void open(item.id)}><span className="document-code">{item.standard}</span><b>{item.title}</b><span className="document-list-meta">{item.siteName} · {item.startsOn}<span className={`document-status status-${item.status}`}>{states[item.status]}</span></span></button>):<p className="documents-empty">Aucun audit dans ce périmètre.</p>}
         <p className="document-list-foot">{list.total?`${page*25+1}–${Math.min((page+1)*25,list.total)}`:'0'} sur {list.total} audits</p><div className="audit-list-pagination"><button className="button button-outline" type="button" disabled={busy||loading||page===0} onClick={()=>setPage(value=>value-1)}>Précédent</button><button className="button button-outline" type="button" disabled={busy||loading||(page+1)*25>=list.total} onClick={()=>setPage(value=>value+1)}>Suivant</button></div>
       </section>
       <section className="panel document-detail" aria-label="Détail de l’audit">
@@ -190,7 +192,7 @@ export default function AuditsPage({context,siteName,onOpenReport,initialAuditId
           {history&&<div className="document-history"><h3>Historique attribué</h3>{history.map(event=><div key={event.id}><b>{event.operation==='INSERT'?'Planification':event.operation==='REPLAN'?'Replanification':'Mise à jour'} · {name(event.actorId)}</b><span>{new Date(event.occurredAt).toLocaleString('fr-FR')} · Révision {String(event.after.revision)}</span><span>Statut : {states[event.after.status as keyof typeof states]||String(event.after.status)}</span>{event.operation==='REPLAN'&&<><p className="audit-history-reason">Motif : {String(event.after.replan_reason)}</p><ul>{planChanges(event).map(change=><li key={change}>{change}</li>)}</ul></>}</div>)}</div>}
         </>}
       </section>
-    </div>
+    </RecordWorkspace>
     {showReport&&audit?.reportSnapshot&&<AuditReport snapshot={audit.reportSnapshot} auditId={audit.id} onClose={()=>setShowReport(false)}/>}
     {recordDiscussion&&audit&&<ActionDiscussion key={`audit-${audit.id}`} context={context} actionId={audit.id} targetType="audit" title={audit.title} onClose={()=>setRecordDiscussion(false)}/>}
   </div>;

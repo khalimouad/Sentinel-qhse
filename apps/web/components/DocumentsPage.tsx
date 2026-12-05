@@ -1,5 +1,7 @@
 'use client';
 
+import RecordWorkspace from './ui/RecordWorkspace';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Clock3, FileText, Plus, Search, ShieldCheck, X } from 'lucide-react';
 import type { DocumentCommand, DocumentDetail, DocumentEvent, DocumentStatus, DocumentSummary, WorkspaceContext } from '@sentinelle/contracts';
@@ -112,10 +114,10 @@ export default function DocumentsPage({ context,siteName,initialDocumentId }: { 
     <div className="module-header"><div><div className="eyebrow"><span className="live-dot" /> SOCLE COMMUN · GESTION DOCUMENTAIRE</div><h1>Documents</h1><p className="welcome-sub">Une version maîtrisée, une décision tracée, une lecture confirmée.</p></div><button className="button button-primary" disabled={!context.canWrite || pending||fileBusy} onClick={()=>{ setDraftSite(context.sites.find(site=>site.name===siteName)?.id || context.sites[0]?.id || ''); setForm('create'); setError(''); }}><Plus size={15} /> Nouveau document</button></div>
     {fileBusy&&<p className="attachments-progress" role="status">Une opération sur les pièces jointes est en cours.</p>}
     {error && <div role="alert" className="document-error">{error}</div>}
-    <div className="documents-layout">
+    <RecordWorkspace recordId={detail?.document.id}>
       <section className="panel documents-list" aria-label="Liste des documents">
         <div className="documents-toolbar"><Search size={15} /><input aria-label="Rechercher un document" placeholder="Code ou titre du document" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} /></div>
-        {loading ? <p className="documents-empty" role="status">Chargement des documents…</p> : documents.length ? documents.map(document=><button key={document.id} disabled={pending||fileBusy} className={`document-list-item ${detail?.document.id===document.id ? 'selected' : ''}`} onClick={()=>void openDocument(document.id)}><span className="document-code"><FileText size={13} /> {document.code}</span><b>{document.title}</b><span className="document-list-meta"><span>{document.siteName}</span><span className={`document-status status-${document.status}`}>{labels[document.status]}</span></span></button>) : <p className="documents-empty">Aucun document accessible dans ce périmètre.</p>}
+        {loading ? <p className="documents-empty" role="status">Chargement des documents…</p> : documents.length ? documents.map(document=><button data-record-id={document.id} key={document.id} disabled={pending||fileBusy} className={`document-list-item ${detail?.document.id===document.id ? 'selected' : ''}`} onClick={()=>void openDocument(document.id)}><span className="document-code"><FileText size={13} /> {document.code}</span><b>{document.title}</b><span className="document-list-meta"><span>{document.siteName}</span><span className={`document-status status-${document.status}`}>{labels[document.status]}</span></span></button>) : <p className="documents-empty">Aucun document accessible dans ce périmètre.</p>}
         <div className="pagination"><span>{total} document(s) · page {page+1} sur {Math.max(1,Math.ceil(total/25))}</span><button type="button" className="button button-outline" disabled={loading||pending||fileBusy||page===0} onClick={()=>setPage(value=>value-1)}>Précédent</button><button type="button" className="button button-outline" disabled={loading||pending||fileBusy||(page+1)*25>=total} onClick={()=>setPage(value=>value+1)}>Suivant</button></div>
       </section>
       <section className="panel document-detail" aria-label="Contenu du document">
@@ -143,7 +145,7 @@ export default function DocumentsPage({ context,siteName,initialDocumentId }: { 
           {history && <div className="document-history"><h3>Historique des versions</h3>{history.length ? history.map(event=><div key={event.id}><b>{event.operation==='INSERT' ? 'Version créée' : `${labels[event.before?.status as DocumentStatus] || 'Brouillon'} → ${labels[event.after.status as DocumentStatus] || 'Brouillon'}`}</b><span>{name(event.actorId)} · {new Date(event.occurredAt).toLocaleString('fr-FR')}</span></div>) : <p>Aucun événement accessible.</p>}</div>}
         </>}
       </section>
-    </div>
+    </RecordWorkspace>
     {form && <div className="modal-backdrop"><GuidedForm className="modal document-form" title={form==='create'?'Nouveau document':'Nouvelle version'} description="Préparez le contenu puis choisissez les personnes chargées de la revue et de l’approbation." busy={pending||fileBusy} error={error} onCancel={()=>setForm(null)} submitLabel="Créer le brouillon" submittingLabel="Enregistrement…" onSubmit={e=>{
       e.preventDefault(); const values=new FormData(e.currentTarget);
       const input={ content:String(values.get('content')),reviewerId:String(values.get('reviewerId')),approverId:String(values.get('approverId')) };
