@@ -3,6 +3,7 @@ import { Inter, Manrope } from 'next/font/google';
 import './globals.css';
 import './redesign.css';
 import './modern.css';
+import './operations.css';
 import DemoBanner from '../components/DemoBanner';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
