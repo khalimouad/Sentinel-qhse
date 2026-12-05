@@ -211,3 +211,22 @@ td { overflow-wrap: anywhere; }
 .activity-chart { display: block; width: 100%; }
 .risk-matrix-content { min-width: 0; max-width: 100%; }
 .dashboard-main-panels > .risk-matrix-panel { grid-area: auto; margin: 0; }
+
+.public-flow { width: min(100% - 32px, 1050px); margin-inline: auto; padding-block: clamp(20px, 8vh, 90px); }
+.public-flow-brand { display: flex; align-items: center; gap: 10px; font: 700 19px var(--font-manrope), system-ui, sans-serif; margin-bottom: 18px; }
+.public-flow-brand svg { color: var(--green); }
+.public-flow-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.public-flow-heading { padding: clamp(18px, 4vw, 42px); background: #253321; color: #fffefa; }
+.public-flow-heading h1 { font-size: clamp(27px, 4vw, 44px); }
+.public-flow-heading p { color: #d8ed95; margin: 0 0 8px; }
+.public-flow-body { padding: clamp(18px, 4vw, 42px); background: var(--paper); border: 1px solid var(--line); }
+.public-flow-body > :first-child { margin-top: 0; }
+.public-flow-body > :last-child { margin-bottom: 0; }
+.public-flow-body form { display: grid; gap: 12px; }
+@media (max-width: 767px) {
+  .public-flow-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+.specialist-register > .register-pagination { border-top: 1px solid var(--line); background: var(--paper); }
+.workflow-history > summary { min-height: 44px; padding-block: 8px; color: var(--green-dark); font: 700 20px var(--font-manrope), system-ui, sans-serif; }
+.workflow-history[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
