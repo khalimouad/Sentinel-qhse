@@ -1,6 +1,7 @@
 'use client';
 
 import RecordWorkspace from './ui/RecordWorkspace';
+import { RegisterPagination } from './ui/RegisterControls';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import { ClipboardCheck,Plus,Search } from 'lucide-react';
 import type { AuditChecklistItem,QualityAudit,QualityAuditDetail,QualityAuditList,ReportCurrency,ReportEvent,ReportSeverity,WorkspaceContext } from '@sentinelle/contracts';
@@ -133,11 +134,18 @@ export default function AuditsPage({context,siteName,onOpenReport,initialAuditId
     {templatesOpen&&<AuditTemplatesPanel key={`${audit?.id||'library'}.${audit?.standard||''}`} context={context} siteName={siteName} audit={audit} disabled={busy||editingPlan||qualificationDraft} allowApply={!dirty} onBusyChange={setTemplateBusy} onDraftChange={setTemplateDraft} onClose={()=>setTemplatesOpen(false)} onApply={(templateId,replace)=>audit?mutate(`audits/${audit.id}/template`,{revision:audit.revision,templateId,replace}):Promise.resolve()}/>}
     {qualificationsOpen&&<AuditorQualificationsPanel key={`${audit?.id||'registry'}.${audit?.standard||''}`} context={context} siteName={siteName} audit={audit} disabled={busy||editingPlan||templateDraft} onBusyChange={setQualificationBusy} onDraftChange={setQualificationDraft} onClose={()=>setQualificationsOpen(false)} onChanged={refreshQualification}/>}
     <RecordWorkspace recordId={audit?.id}>
-      <section className="panel documents-list" aria-label="Liste des audits">
-        <label className="documents-toolbar"><Search size={14}/><input aria-label="Rechercher un audit" placeholder="Titre ou référentiel…" value={search} disabled={busy} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label>
-        <label className="report-filter">Statut<select value={status} disabled={busy} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">Tous</option>{Object.entries(states).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-        {loading?<p className="documents-empty" role="status">Chargement…</p>:list.items.length?list.items.map(item=><button data-record-id={item.id} type="button" disabled={busy} key={item.id} className={`document-list-item ${audit?.id===item.id?'selected':''}`} onClick={()=>void open(item.id)}><span className="document-code">{item.standard}</span><b>{item.title}</b><span className="document-list-meta">{item.siteName} · {item.startsOn}<span className={`document-status status-${item.status}`}>{states[item.status]}</span></span></button>):<p className="documents-empty">Aucun audit dans ce périmètre.</p>}
-        <p className="document-list-foot">{list.total?`${page*25+1}–${Math.min((page+1)*25,list.total)}`:'0'} sur {list.total} audits</p><div className="audit-list-pagination"><button className="button button-outline" type="button" disabled={busy||loading||page===0} onClick={()=>setPage(value=>value-1)}>Précédent</button><button className="button button-outline" type="button" disabled={busy||loading||(page+1)*25>=list.total} onClick={()=>setPage(value=>value+1)}>Suivant</button></div>
+      <section className="triage-register" aria-label="Liste des audits">
+        <div className="register-filter-bar">
+          <label className="register-search">Rechercher<input type="search" placeholder="Titre ou référentiel…" value={search} disabled={busy} onChange={event => {setSearch(event.target.value);setPage(0);}} /></label>
+          <label className="register-filter">Étape<select value={status} disabled={busy} onChange={event => {setStatus(event.target.value);setPage(0);}}><option value="">Toutes</option>{Object.entries(states).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        </div>
+        {loading ? <p className="register-message" role="status">Chargement des audits…</p> : list.items.length ? <ul className="triage-records">
+          {list.items.map(item => <li key={item.id}><button type="button" data-record-id={item.id} className="triage-record" aria-current={audit?.id === item.id ? 'true' : undefined} disabled={busy} onClick={() => {if (audit?.id !== item.id) void open(item.id);}}>
+            <span><strong>{item.title}</strong><small>{item.standard} · {item.siteName}</small></span>
+            <span className="triage-record-tags"><time dateTime={item.startsOn}>{item.startsOn}</time><span className="record-status">{states[item.status]}</span></span>
+          </button></li>)}
+        </ul> : <p className="register-message">Aucun audit dans ce périmètre.</p>}
+        <RegisterPagination total={list.total} page={page} size={25} busy={busy || loading} onChange={setPage} />
       </section>
       <section className="panel document-detail" aria-label="Détail de l’audit">
         {!audit?<div className="document-start"><ClipboardCheck size={30}/><h2>Du programme au constat</h2><p>Choisissez un audit ou planifiez une mission. Les écarts alimentent le registre des non-conformités et son plan d’actions.</p></div>:<>

@@ -6,6 +6,7 @@ import './modern.css';
 import './operations.css';
 import './interiors.css';
 import './workbench.css';
+import './registers.css';
 import DemoBanner from '../components/DemoBanner';
 
 const inter = Geist({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });

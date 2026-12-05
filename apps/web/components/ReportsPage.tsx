@@ -1,6 +1,7 @@
 'use client';
 
 import RecordWorkspace from './ui/RecordWorkspace';
+import { RegisterExport, RegisterPagination } from './ui/RegisterControls';
 import { useCallback,useEffect,useId,useRef,useState } from 'react';
 import { Check,Clock3,Plus,Search,ShieldCheck,X } from 'lucide-react';
 import type { Action,CauseTreeNode,Ishikawa,Report,ReportCommand,ReportDetail,ReportEvent,ReportKind,ReportStatus,WorkspaceContext } from '@sentinelle/contracts';
@@ -185,10 +186,22 @@ export default function ReportsPage({ context,siteName,onActionsChanged,initialR
     {!context.canWrite&&<p className="report-privacy">Vous pouvez déclarer un événement et suivre vos propres signalements. Les responsables habilités traitent leur analyse et leur clôture.</p>}
     {fileBusy&&<p className="attachments-progress" role="status">Une opération sur les pièces jointes est en cours.</p>}
     {error&&<p className="document-error" role="alert">{error}</p>}
-    <button type="button" className="button button-outline" disabled={loading||pending||fileBusy||!total} onClick={()=>void exportFiltered()}>Exporter les signalements filtrés · CSV</button>
     <RecordWorkspace recordId={report?.id}>
-      <section className="panel documents-list" aria-label="Liste des signalements"><div className="documents-toolbar"><Search size={15}/><input aria-label="Rechercher un signalement" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder="Rechercher un titre"/></div><label className="report-filter">Statut<select value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">Tous</option>{Object.entries(states).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-        {loading?<p className="documents-empty" role="status">Chargement…</p>:reports.length?reports.map(item=><button data-record-id={item.id} key={item.id} disabled={pending||fileBusy} className={`document-list-item ${report?.id===item.id?'selected':''}`} onClick={()=>void openReport(item.id)}><span className="document-code">{kinds[item.kind]} · {severities[item.severity]}</span><b>{item.title}</b><span className="document-list-meta"><span>{item.siteName}</span><span className={`document-status ${item.status==='closed'?'status-published':''}`}>{states[item.status]}</span></span></button>):<p className="documents-empty">Aucun signalement accessible dans ce périmètre.</p>}<div className="pagination"><span>{total} signalement(s) · page {page+1} sur {Math.max(1,Math.ceil(total/25))}</span><button type="button" className="button button-outline" disabled={loading||pending||fileBusy||page===0} onClick={()=>setPage(value=>value-1)}>Précédent</button><button type="button" className="button button-outline" disabled={loading||pending||fileBusy||(page+1)*25>=total} onClick={()=>setPage(value=>value+1)}>Suivant</button></div>
+      <section className="triage-register" aria-label="Liste des signalements">
+        <div className="register-filter-bar">
+          <label className="register-search">Rechercher<input type="search" value={search} onChange={event => {setSearch(event.target.value);setPage(0);}} placeholder="Titre du signalement" /></label>
+          <label className="register-filter">Statut<select value={status} onChange={event => {setStatus(event.target.value);setPage(0);}}><option value="">Tous</option>{Object.entries(states).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+          <RegisterExport disabled={loading || pending || fileBusy || !total} onExport={() => void exportFiltered()} />
+        </div>
+        {loading ? <p className="register-message" role="status">Chargement des signalements…</p> : reports.length ? <ul className="triage-records">
+          {reports.map(item => <li key={item.id}>
+            <button type="button" data-record-id={item.id} aria-current={report?.id === item.id ? 'true' : undefined} disabled={pending || fileBusy} className="triage-record" onClick={() => {if (report?.id !== item.id) void openReport(item.id);}}>
+              <span><strong>{item.title}</strong><small>{kinds[item.kind]} · {item.siteName}</small></span>
+              <span className="triage-record-tags"><span className="record-status">{severities[item.severity]}</span><span className="record-status">{states[item.status]}</span></span>
+            </button>
+          </li>)}
+        </ul> : <p className="register-message">Aucun signalement accessible dans ce périmètre.</p>}
+        <RegisterPagination total={total} page={page} size={25} busy={loading || pending || fileBusy} onChange={setPage} />
       </section>
       <section className="panel document-detail" aria-label="Détail du signalement">
         {!report||!detail?<div className="document-start"><ShieldCheck size={32}/><h2>De la déclaration à la prévention</h2><p>Déclarez un événement ou sélectionnez un signalement pour suivre son traitement.</p><div className="document-flow">Déclaration → Analyse → Actions → Efficacité → Clôture</div></div>:<>

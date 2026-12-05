@@ -1,6 +1,7 @@
 'use client';
 
 import RecordWorkspace from './ui/RecordWorkspace';
+import { RegisterPagination } from './ui/RegisterControls';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Clock3, FileText, Plus, Search, ShieldCheck, X } from 'lucide-react';
@@ -115,10 +116,18 @@ export default function DocumentsPage({ context,siteName,initialDocumentId }: { 
     {fileBusy&&<p className="attachments-progress" role="status">Une opération sur les pièces jointes est en cours.</p>}
     {error && <div role="alert" className="document-error">{error}</div>}
     <RecordWorkspace recordId={detail?.document.id}>
-      <section className="panel documents-list" aria-label="Liste des documents">
-        <div className="documents-toolbar"><Search size={15} /><input aria-label="Rechercher un document" placeholder="Code ou titre du document" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} /></div>
-        {loading ? <p className="documents-empty" role="status">Chargement des documents…</p> : documents.length ? documents.map(document=><button data-record-id={document.id} key={document.id} disabled={pending||fileBusy} className={`document-list-item ${detail?.document.id===document.id ? 'selected' : ''}`} onClick={()=>void openDocument(document.id)}><span className="document-code"><FileText size={13} /> {document.code}</span><b>{document.title}</b><span className="document-list-meta"><span>{document.siteName}</span><span className={`document-status status-${document.status}`}>{labels[document.status]}</span></span></button>) : <p className="documents-empty">Aucun document accessible dans ce périmètre.</p>}
-        <div className="pagination"><span>{total} document(s) · page {page+1} sur {Math.max(1,Math.ceil(total/25))}</span><button type="button" className="button button-outline" disabled={loading||pending||fileBusy||page===0} onClick={()=>setPage(value=>value-1)}>Précédent</button><button type="button" className="button button-outline" disabled={loading||pending||fileBusy||(page+1)*25>=total} onClick={()=>setPage(value=>value+1)}>Suivant</button></div>
+      <section className="document-library" aria-label="Bibliothèque documentaire">
+        <div className="register-filter-bar">
+          <label className="register-search">Rechercher<input type="search" placeholder="Code ou titre du document" value={search} onChange={event => {setSearch(event.target.value);setPage(0);}} /></label>
+        </div>
+        {loading ? <p className="register-message" role="status">Chargement des documents…</p> : documents.length ? <ul className="library-records">
+          {documents.map(document => <li key={document.id}><button type="button" className="library-record" data-record-id={document.id} aria-current={detail?.document.id === document.id ? 'true' : undefined} disabled={pending || fileBusy} onClick={() => {if (detail?.document.id !== document.id) void openDocument(document.id);}}>
+            <FileText size={20} aria-hidden="true" />
+            <span><small>{document.code}</small><strong>{document.title}</strong><small>{document.siteName}</small></span>
+            <span className="record-status">{labels[document.status]}</span>
+          </button></li>)}
+        </ul> : <p className="register-message">Aucun document accessible dans ce périmètre.</p>}
+        <RegisterPagination total={total} page={page} size={25} busy={loading || pending || fileBusy} onChange={setPage} />
       </section>
       <section className="panel document-detail" aria-label="Contenu du document">
         {!detail || !version ? <div className="document-start"><FileText size={32} /><h2>Votre référentiel documentaire</h2><p>Sélectionnez un document ou créez un premier brouillon pour démarrer son circuit de validation.</p><div className="document-flow">Rédaction <span>→</span> Vérification <span>→</span> Approbation <span>→</span> Diffusion</div></div> : <>

@@ -4,12 +4,17 @@ import type { Action, ActionList, AuditEvent, WorkspaceContext } from '@sentinel
 import { api } from '../lib/use-workspace';
 import ActionDiscussion from './ActionDiscussion';
 import ActionEffectiveness from './ActionEffectiveness';
+import { ArrowLeft, ArrowUpRight, Check } from 'lucide-react';
+import { RegisterExport, RegisterPagination } from './ui/RegisterControls';
 import { actionsCsv } from '../lib/actions-csv.mjs';
 
 const PAGE_SIZE = 25;
 const message = (error: unknown) => error instanceof Error ? error.message : 'L’opération a échoué.';
 type DueDiligenceSource={checkCode:string;outcome:string;sourceReference:string;note:string;checkedAt:string;performedByName:string;assessmentTitle:string;partyTitle:string;siteId:string};
 export default function ActionsPage({context, siteName, revision, onCreate, onChanged,onOpenReport,onOpenRisk,onOpenHlsDiagnostic,initialSearch=''}: {context: WorkspaceContext; siteName: string; revision: number; onCreate: () => void; onChanged: () => Promise<void>;onOpenReport?:(id:string)=>void;onOpenRisk?:(id:string)=>void;onOpenHlsDiagnostic?:(diagnosticId:string,clauseId:string,siteId:string)=>void;initialSearch?:string}) {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedTrigger = useRef<HTMLButtonElement | null>(null);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
   const [list,setList]=useState<ActionList>({items:[],total:0});
   const [status,setStatus]=useState('');
   const [search,setSearch]=useState(initialSearch);
@@ -58,13 +63,66 @@ export default function ActionsPage({context, siteName, revision, onCreate, onCh
       const link=document.createElement('a');link.href=url;link.download='sentinelle-actions.csv';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
     } catch(e){setError(message(e));}finally{setBusy(false);}
   }
+  const selected = list.items.find(action => action.id === selectedId);
+  useEffect(() => {
+    if (selected) detailHeading.current?.focus();
+  }, [selected?.id]);
+
+  function statusLabel(action: Action) {
+    return action.status === 'closed' ? 'Clôturée' : action.priority === 'high' ? 'Prioritaire' : 'En cours';
+  }
+
   return <div className="module-page actions-register">
-    <div className="module-header"><div><div className="eyebrow">SUIVI OPÉRATIONNEL</div><h1>Mes actions</h1><p className="welcome-sub">Suivez les actions de votre organisation et de vos sites autorisés.</p></div><button className="button button-primary" disabled={!context.canWrite||busy} onClick={onCreate}>Nouvelle action</button></div>
-    <div className="panel module-table-panel">
-      <div className="module-toolbar"><div className="tabs">{[['','Tout'],['open','En cours'],['closed','Terminées']].map(([value,label])=><button key={value} className={status===value?'tab-active':''} onClick={()=>{setStatus(value);setPage(0);}}>{label}</button>)}</div><div className="table-tools"><label>Rechercher <input aria-label="Rechercher dans les actions, origines et clauses sources" placeholder="Action, origine, clause…" maxLength={200} value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} /></label><button className="button button-outline" disabled={loading||busy||!!error||!list.total} onClick={()=>void exportFiltered()}>Exporter les résultats CSV</button></div></div>
-      {error&&<p className="document-error" role="alert">{error} <button type="button" onClick={()=>void load()}>Réessayer</button></p>}
-      {loading?<p role="status">Chargement des actions…</p>:!error&&<><div className="data-table"><div className="table-header"><span>ACTION</span><span>SITE</span><span>STATUT</span><span>ÉCHÉANCE</span><span>SUIVI</span></div>{list.items.map(action=><div className="data-row" key={action.id}><div className="data-title"><button className={`check-action ${action.status==='closed'?'checked':''}`} disabled={!context.canWrite||busy} onClick={()=>void toggle(action)} aria-label={action.status==='closed'?'Rouvrir l’action':'Clôturer l’action'}>{action.status==='closed'?'✓':''}</button><span><b>{action.title}</b><small>{action.origin} · {action.ownerName}</small>{action.reportId&&<button type="button" className="action-source-link" disabled={busy} onClick={()=>onOpenReport?.(action.reportId!)}>Ouvrir le signalement source</button>}{action.hlsDiagnosticClauseRef&&<button type="button" className="action-source-link" disabled={busy} onClick={()=>void showHlsSource(action)} title={action.hlsDiagnosticClauseTitle||undefined}>Ouvrir {action.hlsDiagnosticClauseRef?`clause ${action.hlsDiagnosticClauseRef}`:'la clause'} · {action.hlsDiagnosticStandardTitle||'diagnostic HLS'}</button>}{action.ethicsDueDiligenceId&&<button type="button" className="action-source-link" disabled={busy} onClick={()=>void showDueDiligenceSource(action)}>Ouvrir le constat de diligence source</button>}</span></div><span data-column="Site">{action.siteName}</span><span>{action.status==='closed'?'Clôturée':action.priority==='high'?'Prioritaire':'En cours'}</span><span>{action.dueDate||'À planifier'}</span><span><button type="button" disabled={busy} onClick={()=>void showHistory(action)}>Historique</button> <button type="button" disabled={busy} onClick={()=>setDiscussion(action)}>Commentaires</button> <button type="button" disabled={busy} onClick={()=>setVerification(action)}>{action.status==='closed'?'Vérifier l’efficacité':'Historique efficacité'}</button></span></div>)}</div>{!list.total&&<p>Aucune action ne correspond aux filtres.</p>}<div className="pagination"><span>{list.total} résultat(s) · page {page+1} sur {Math.max(1,Math.ceil(list.total/PAGE_SIZE))}</span><button className="button button-outline" disabled={busy||page===0} onClick={()=>setPage(value=>value-1)}>Précédent</button><button className="button button-outline" disabled={busy||(page+1)*PAGE_SIZE>=list.total} onClick={()=>setPage(value=>value+1)}>Suivant</button></div></>}
-    </div>
+    <header className="module-header">
+      <h1>Mes actions</h1>
+      {context.canWrite && <button type="button" className="button button-primary" disabled={busy} onClick={onCreate}>Nouvelle action</button>}
+    </header>
+    {error && <p className="document-error" role="alert">{error} <button type="button" onClick={() => void load()}>Réessayer</button></p>}
+    <section className="task-register" hidden={Boolean(selected)} aria-label="Plan d’actions">
+      <div className="register-filter-bar">
+        <label className="register-search">Rechercher<input type="search" maxLength={200} placeholder="Action, origine, clause…" value={search} onChange={event => {setSearch(event.target.value);setPage(0);}} /></label>
+        <label className="register-filter">Statut<select value={status} onChange={event => {setStatus(event.target.value);setPage(0);}}>
+          <option value="">Toutes</option><option value="open">En cours</option><option value="closed">Terminées</option>
+        </select></label>
+        <RegisterExport disabled={loading || busy || Boolean(error) || !list.total} onExport={() => void exportFiltered()} />
+      </div>
+      {loading ? <p className="register-message" role="status">Chargement des actions…</p> : !error && <>
+        {list.items.length ? <ul className="task-records">
+          {list.items.map(action => <li key={action.id}>
+            <button type="button" className="task-record-title" onClick={event => {selectedTrigger.current=event.currentTarget;setSelectedId(action.id);}}>
+              <strong>{action.title}</strong><span>{[action.siteName, action.ownerName].filter(Boolean).join(' · ')}</span>
+            </button>
+            <span className="record-status" data-priority={action.status==='open' && action.priority==='high'}>{statusLabel(action)}</span>
+            <time dateTime={action.dueDate || undefined}>{action.dueDate || 'Sans échéance'}</time>
+            {context.canWrite && <button type="button" className="button button-outline task-next" disabled={busy} onClick={() => void toggle(action)}><Check size={16}/>{action.status==='closed'?'Rouvrir':'Clôturer'}</button>}
+          </li>)}
+        </ul> : <p className="register-message">Aucune action ne correspond aux filtres.</p>}
+        <RegisterPagination total={list.total} page={page} size={PAGE_SIZE} busy={busy} onChange={setPage} />
+      </>}
+    </section>
+    {selected && <article className="task-detail">
+      <button type="button" className="button button-outline" onClick={() => {setSelectedId(null);requestAnimationFrame(() => selectedTrigger.current?.focus());}}><ArrowLeft size={17}/> Retour aux actions</button>
+      <header><div><span className="record-status" data-priority={selected.status==='open' && selected.priority==='high'}>{statusLabel(selected)}</span><h2 ref={detailHeading} tabIndex={-1}>{selected.title}</h2></div>
+        {context.canWrite && <button type="button" className="button button-primary" disabled={busy} onClick={() => void toggle(selected)}>{selected.status==='closed'?'Rouvrir l’action':'Clôturer l’action'}</button>}
+      </header>
+      <dl>
+        <div><dt>Site</dt><dd>{selected.siteName || '—'}</dd></div>
+        <div><dt>Responsable</dt><dd>{selected.ownerName || '—'}</dd></div>
+        <div><dt>Échéance</dt><dd>{selected.dueDate || 'Sans échéance'}</dd></div>
+        <div><dt>Origine</dt><dd>{selected.origin || '—'}</dd></div>
+      </dl>
+      {(selected.reportId || selected.hlsDiagnosticClauseRef || selected.ethicsDueDiligenceId) && <section>
+        <h3>Origine de l’action</h3>
+        {selected.reportId && <button type="button" className="button button-outline" onClick={() => onOpenReport?.(selected.reportId!)}>Signalement source <ArrowUpRight size={16}/></button>}
+        {selected.hlsDiagnosticClauseRef && <button type="button" className="button button-outline" disabled={busy} onClick={() => void showHlsSource(selected)}>Clause {selected.hlsDiagnosticClauseRef} <ArrowUpRight size={16}/></button>}
+        {selected.ethicsDueDiligenceId && <button type="button" className="button button-outline" disabled={busy} onClick={() => void showDueDiligenceSource(selected)}>Constat de diligence <ArrowUpRight size={16}/></button>}
+      </section>}
+      <section><h3>Suivi</h3><div className="task-detail-tools">
+        <button type="button" className="button button-outline" disabled={busy} onClick={() => setDiscussion(selected)}>Commentaires</button>
+        <button type="button" className="button button-outline" disabled={busy} onClick={() => setVerification(selected)}>{selected.status==='closed'?'Vérifier l’efficacité':'Historique efficacité'}</button>
+        <button type="button" className="button button-outline" disabled={busy} onClick={() => void showHistory(selected)}>Historique</button>
+      </div></section>
+    </article>}
     {history&&<div className="modal-backdrop" onClick={()=>setHistory(null)}><section className="modal history-modal" role="dialog" aria-modal="true" aria-label="Historique de l’action" onClick={e=>e.stopPropagation()}><button className="modal-close" aria-label="Fermer" onClick={()=>setHistory(null)}>×</button><h2>Historique : {history.action.title}</h2><p>Les 100 derniers événements sont affichés.</p>{history.events.length?<ol className="history-list">{history.events.map(event=><li key={event.id}><b>{event.operation==='INSERT'?'Action créée':'Action mise à jour'}</b><span>{context.members.find(member=>member.id===event.actorId)?.name||'Membre autorisé'} · {new Date(event.occurredAt).toLocaleString('fr-FR')}</span></li>)}</ol>:<p>Aucun événement disponible.</p>}</section></div>}
     {dueDiligenceSource&&<div className="modal-backdrop" onClick={()=>setDueDiligenceSource(null)}><section className="modal history-modal" role="dialog" aria-modal="true" aria-label="Constat de diligence source" onClick={e=>e.stopPropagation()}><button className="modal-close" aria-label="Fermer" onClick={()=>setDueDiligenceSource(null)}>×</button><span className="eyebrow">SOURCE DE L’ACTION · DILIGENCE RENFORCÉE</span><h2>{dueDiligenceSource.action.title}</h2><p>Tiers : {dueDiligenceSource.source.partyTitle} · Évaluation : {dueDiligenceSource.source.assessmentTitle}</p><p>Contrôle : {dueDiligenceSource.source.checkCode} · Résultat : {dueDiligenceSource.source.outcome}</p><p>Source vérifiée : {dueDiligenceSource.source.sourceReference}</p>{dueDiligenceSource.source.note&&<p>Constat : {dueDiligenceSource.source.note}</p>}<small>{dueDiligenceSource.source.performedByName} · {new Date(dueDiligenceSource.source.checkedAt).toLocaleString('fr-FR')}</small></section></div>}
     {verification&&<ActionEffectiveness context={context} action={verification} onClose={()=>setVerification(null)} onOpenReport={onOpenReport} onOpenRisk={onOpenRisk} onOpenHlsDiagnostic={action=>void showHlsSource(action)}/>}

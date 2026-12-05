@@ -150,8 +150,8 @@ export default function App() {
             <button key={label} type="button" aria-current={page === label ? 'page' : undefined} onClick={() => handleNav(label)}>{label}</button>
           ))}
         </nav>
-        {context.canWrite && <button type="button" className="operations-create" onClick={() => setShowAction(true)}><Plus size={17}/> Action</button>}
-        <button type="button" className="operations-report" onClick={() => handleNav('Signaler')}><CircleAlert size={17}/> Signaler</button>
+        {context.canWrite && page !== 'Mes actions' && <button type="button" className="operations-create" onClick={() => setShowAction(true)}><Plus size={17}/> Action</button>}
+        {page !== 'Incidents & NC' && <button type="button" className="operations-report" onClick={() => handleNav('Signaler')}><CircleAlert size={17}/> Signaler</button>}
       </div>}
       <main id="workspace-content" className="operations-content">
 

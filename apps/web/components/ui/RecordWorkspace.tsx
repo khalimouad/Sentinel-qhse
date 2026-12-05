@@ -10,6 +10,7 @@ export default function RecordWorkspace({ children, recordId }: {
   const [showRecord, setShowRecord] = useState(Boolean(recordId));
   const viewing = showRecord && Boolean(recordId);
   const back = useRef<HTMLButtonElement>(null);
+  const scroll = useRef(0);
   const trigger = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -18,15 +19,19 @@ export default function RecordWorkspace({ children, recordId }: {
 
   useEffect(() => {
     if (viewing) back.current?.focus();
-    else if (trigger.current?.isConnected) trigger.current.focus();
+    else if (trigger.current?.isConnected) {
+      window.scrollTo({ top: scroll.current });
+      trigger.current.focus({ preventScroll: true });
+    }
   }, [viewing]);
 
   return <div className="record-workspace">
     <div className="record-register" hidden={viewing} onClick={event => {
       if (!(event.target instanceof Element)) return;
-      const row = event.target.closest<HTMLElement>('button.document-list-item:not(:disabled)');
+      const row = event.target.closest<HTMLElement>('button[data-record-id]:not(:disabled)');
       if (!row) return;
       trigger.current = row;
+      scroll.current = window.scrollY;
       if (row.dataset.recordId === recordId) setShowRecord(true);
     }}>{children[0]}</div>
     <div className="record-view" hidden={!viewing}>
