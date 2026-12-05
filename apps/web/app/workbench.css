@@ -1,0 +1,89 @@
+:root {
+  --sentinel-canvas: #edf3f2;
+  --sentinel-surface: #ffffff;
+  --sentinel-text: #132928;
+  --sentinel-muted: #4d6663;
+  --sentinel-border: #cbdad7;
+  --sentinel-green: #167064;
+  --sentinel-green-deep: #164d47;
+  --sentinel-green-pale: #dff2ec;
+  --masthead: #102f2c;
+  --accent: #bcead9;
+}
+.demo-disclosure {
+  position: relative;
+  z-index: 16;
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px clamp(12px, 3vw, 40px);
+  background: #dff2ec;
+  color: #164d47;
+}
+.demo-disclosure summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.demo-disclosure-content { max-width: 560px; padding-bottom: 10px; font-size: 13px; }
+.demo-disclosure-content p { margin: 5px 0 8px; }
+.demo-disclosure-content nav { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.demo-disclosure-content nav button { border: 0; padding: 0; background: transparent; text-decoration: underline; cursor: pointer; }
+.operations-header .directory-trigger { border-color: #65928a; }
+.operations-header .directory-trigger:hover { background: #1c524b; }
+.operations-command button, .operations-header .directory-trigger { font-size: 13px; }
+.operations-content > .module-page > .module-header { box-shadow: none; border-inline: 0; border-top: 0; border-radius: 0; background: transparent; padding-inline: 0; }
+
+.work-heading { display: flex; justify-content: space-between; align-items: end; gap: 12px; padding-block: 0 20px; }
+.work-heading h1 { margin: 4px 0 0; font-family: var(--font-manrope), system-ui, sans-serif; font-size: clamp(30px, 5vw, 56px); line-height: 1.05; }
+.work-heading p { margin: 0; color: var(--muted); font-size: 14px; }
+.work-views { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.work-views button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 650;
+  cursor: pointer;
+}
+.work-views button[aria-pressed="true"] { color: var(--green-dark); border-bottom-color: var(--green); }
+.work-queue { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
+.work-queue header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: clamp(14px, 3vw, 28px); }
+.work-queue h2 { margin: 0; font-size: clamp(21px, 3vw, 30px); }
+.work-queue header p, .work-task span { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.work-queue ul { list-style: none; padding: 0; margin: 0; }
+.work-queue li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px clamp(14px, 3vw, 28px);
+  border-top: 1px solid var(--line);
+}
+.work-queue li > svg { color: var(--green); }
+.work-task, .work-link, .work-complete { border: 0; padding: 0; background: transparent; cursor: pointer; text-align: left; }
+.work-task { display: grid; color: var(--ink); overflow-wrap: anywhere; font-size: 15px; }
+.work-task:hover strong { text-decoration: underline; }
+.work-link { display: inline-flex; align-items: center; gap: 6px; color: var(--green-dark); font-weight: 650; }
+.work-complete { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--sage); color: var(--green-dark); }
+.work-complete:disabled { cursor: wait; opacity: .6; }
+.work-due { border-radius: 4px; padding: 4px 8px; background: var(--sage); font-size: 12px; }
+.work-due[data-overdue="true"] { background: #fae8df; color: #8b3625; }
+.work-empty { margin: 0; padding: 16px 24px; border-top: 1px solid var(--line); color: var(--muted); }
+
+@media (max-width: 600px) {
+  .operations-content > :is(.module-page, .page-content) { padding-top: 18px; }
+  .work-heading button { min-height: 35px; padding-inline: 8px; }
+  .work-queue li { grid-template-columns: minmax(0, 1fr) auto; }
+  .work-queue li > svg { display: none; }
+  .work-task { grid-column: 1; }
+  .work-due { grid-column: 1; justify-self: start; grid-row: 2; }
+  .work-complete { grid-column: 2; grid-row: 1 / 3; }
+}

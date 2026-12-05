@@ -1,13 +1,13 @@
 'use client';
 import { useEffect,useRef,useState } from 'react';
 import type { ReactNode } from 'react';
-import { Activity,ArrowRight,CalendarDays,Check,ClipboardCheck,FileText,ListChecks,Plus,RefreshCw,ShieldAlert,TriangleAlert } from 'lucide-react';
+import { Activity, ArrowRight, CalendarDays, Check, ClipboardCheck, ListChecks, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react';
 import type { Action,OverviewSummary,WorkspaceContext } from '@sentinelle/contracts';
 import { api } from '../lib/use-workspace';
 import ActionDiscussion from './ActionDiscussion';
 
-type Props={context:WorkspaceContext|null;siteName:string;reload:number;onNavigate:(page:string)=>void;onCreateAction:()=>void;onCreateReport:()=>void;onActionChanged:()=>Promise<void>;onOpenReport:(id:string)=>void;onOpenAction:(title:string)=>void;onOpenHlsDiagnostic?:(diagnosticId:string,clauseId:string,siteId:string)=>void};
-export default function OverviewPage({context,siteName,onNavigate,onCreateAction,onCreateReport,onActionChanged,onOpenReport,onOpenAction,onOpenHlsDiagnostic,reload}:Props){
+type Props={context:WorkspaceContext|null;siteName:string;reload:number;onNavigate:(page:string)=>void;onActionChanged:()=>Promise<void>;onOpenReport:(id:string)=>void;onOpenAction:(title:string)=>void;onOpenHlsDiagnostic?:(diagnosticId:string,clauseId:string,siteId:string)=>void};
+export default function OverviewPage({context,siteName,onNavigate,onActionChanged,onOpenReport,onOpenAction,onOpenHlsDiagnostic,reload}:Props){
   const [data,setData]=useState<OverviewSummary|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
@@ -37,16 +37,38 @@ export default function OverviewPage({context,siteName,onNavigate,onCreateAction
     finally{pending.current=false;if(alive.current)setBusy(false);}
   }
   async function openHlsSource(action:Action){if(!action.hlsDiagnosticClauseId||!context)return;setBusy(true);setError('');try{const source=await api<{diagnosticId:string;siteId:string;clauseId:string}>(`hls-diagnostics/clauses/${action.hlsDiagnosticClauseId}/source`,context.tenant.id);onOpenHlsDiagnostic?.(source.diagnosticId,source.clauseId,source.siteId);}catch(e){setError(e instanceof Error?e.message:'Source du diagnostic indisponible.');}finally{setBusy(false);}}
-  const greeting=context?.actor.name.split(' ')[0]||'à vous';
+  const [view, setView] = useState<'work' | 'analysis'>('work');
+  const tasks = data?.myActions.items ?? [];
   return <div className="page-content overview-live">
-    <section className="dashboard-heading"><div><h1>Bienvenue, {greeting}</h1><p>Voici la situation de vos sites autorisés.</p></div><div className="dashboard-heading-actions"><span className="overview-asof"><CalendarDays size={15}/>Au {data?.asOfDate||'—'} (UTC)</span><button className="button button-icon-label" type="button" disabled={busy||loading||!context} onClick={()=>setRevision(value=>value+1)}><RefreshCw size={15}/>Actualiser</button><button className="button button-primary" type="button" disabled={busy||!context?.canWrite} onClick={onCreateAction}><Plus size={16}/>Nouvelle action</button></div></section>
+    <header className="work-heading">
+      <div><p>{siteName}</p><h1>Pilotage QHSE</h1></div>
+      <button type="button" className="button button-outline" disabled={busy || loading} onClick={() => setRevision(value => value + 1)}><RefreshCw size={16} /> Actualiser</button>
+    </header>
+    <nav className="work-views" aria-label="Vue du tableau de bord">
+      <button type="button" aria-pressed={view === 'work'} onClick={() => setView('work')}><ListChecks size={17} /> À traiter</button>
+      <button type="button" aria-pressed={view === 'analysis'} onClick={() => setView('analysis')}><Activity size={17} /> Indicateurs</button>
+    </nav>
     {notice&&<p className="report-privacy" role="status">{notice}</p>}{error&&<p className="document-error" role="alert">{error} <button type="button" disabled={busy} onClick={()=>setRevision(value=>value+1)}>Réessayer</button></p>}
     {loading?<section className="panel overview-loading" role="status">Chargement des indicateurs…</section>:!data?<section className="panel overview-loading">Les indicateurs ne sont pas disponibles. Actualisez la page ou réessayez.</section>:<>
-        <section className="dashboard-side-panels overview-priorities" aria-label="Tâches et raccourcis">
-          <section className="panel dashboard-panel upcoming-panel"><PanelHeading kicker="À TRAITER" title="Mes prochaines actions" action="Voir tout" onAction={()=>onNavigate('Mes actions')}/><div className="upcoming-list">{data.myActions.items.length?data.myActions.items.slice(0,4).map(action=><div className="upcoming-item" key={action.id}><span className={`upcoming-icon ${action.dueDate&&action.dueDate<data.asOfDate?'is-overdue':''}`}><CalendarDays size={16}/></span><button type="button" className="upcoming-copy" onClick={()=>onOpenAction(action.title)}><b>{action.title}</b><small>{action.siteName} · {action.dueDate?`Échéance ${formatDate(action.dueDate)}`:'Sans échéance'}</small></button>{context?.canWrite&&<button type="button" className="upcoming-complete" aria-label={`Clôturer : ${action.title}`} title="Clôturer l’action" disabled={busy} onClick={()=>void complete(action)}><Check size={15}/></button>}</div>):<EmptyMessage>Aucune action personnelle à échéance dans ce périmètre.</EmptyMessage>}</div></section>
-          <section className="panel dashboard-panel quick-actions-panel"><PanelHeading kicker="ACCÈS RAPIDE" title="Créer ou consulter"/><div className="quick-actions-list"><button type="button" onClick={onCreateReport}><TriangleAlert size={17}/><span>Signaler un événement</span><ArrowRight size={15}/></button><button type="button" disabled={!context?.canWrite} onClick={onCreateAction}><Plus size={17}/><span>Créer une action</span><ArrowRight size={15}/></button><button type="button" disabled={!context?.canWrite} onClick={()=>onNavigate('Risques')}><ShieldAlert size={17}/><span>Consulter les risques</span><ArrowRight size={15}/></button><button type="button" disabled={!context?.canWrite} onClick={()=>onNavigate('Audits')}><ClipboardCheck size={17}/><span>Planifier un audit</span><ArrowRight size={15}/></button><button type="button" onClick={()=>onNavigate('Documents')}><FileText size={17}/><span>Ouvrir les documents</span><ArrowRight size={15}/></button></div></section>
-          <section className="dashboard-notes"><span>{data.siteCount} site(s) dans le périmètre</span><span>{data.notificationUnread} notification(s) non lue(s)</span><small>Mis à jour le {new Date(data.asOf).toLocaleString('fr-FR',{timeZone:'Europe/Paris'})} · Retards calculés en UTC.</small></section>
-        </section>
+      {view === 'work' ? <section className="work-queue" aria-labelledby="work-queue-title">
+        <header>
+          <div><h2 id="work-queue-title">Mes échéances</h2><p>{data.asOfDate} · UTC</p></div>
+          <button type="button" className="work-link" onClick={() => onNavigate('Mes actions')}>Toutes mes actions <ArrowRight size={16} /></button>
+        </header>
+        {tasks.length ? <ul>
+          {tasks.slice(0, 4).map(action => {
+            const overdue = Boolean(action.dueDate && action.dueDate < data.asOfDate);
+            return <li key={action.id}>
+              <CalendarDays size={18} aria-hidden="true" />
+              <button type="button" className="work-task" onClick={() => onOpenAction(action.title)}>
+                <strong>{action.title}</strong><span>{action.siteName}</span>
+              </button>
+              <span className="work-due" data-overdue={overdue}>{overdue && 'En retard · '}{action.dueDate ? formatDate(action.dueDate) : 'Sans échéance'}</span>
+              {context?.canWrite && <button type="button" className="work-complete" aria-label={`Clôturer : ${action.title}`} disabled={busy} onClick={() => void complete(action)}><Check size={17} /></button>}
+            </li>;
+          })}
+        </ul> : <p className="work-empty">Aucune action personnelle à échéance dans ce périmètre.</p>}
+      </section> : <>
       <section className="dashboard-kpis" aria-label="Indicateurs QHSE">
         <Metric label="Incidents ouverts" value={data.reports.open} detail={`${data.reports.criticalOpen} critique(s)`} icon={<TriangleAlert size={18}/>} tone="metric-red"/>
         <Metric label="Audits planifiés" value={data.audits?.planned??null} detail={data.audits?`${data.audits.overdue} en retard`:'Réservé aux responsables habilités'} icon={<ClipboardCheck size={18}/>} tone="metric-green"/>
@@ -64,6 +86,7 @@ export default function OverviewPage({context,siteName,onNavigate,onCreateAction
         </div>
 
       </section>
+      </>}
     </>}
     {context&&discussion&&<ActionDiscussion key={`${context.tenant.id}.${discussion.id}`} context={context} actionId={discussion.id} title={discussion.title} onClose={()=>setDiscussion(null)}/>}
   </div>;
