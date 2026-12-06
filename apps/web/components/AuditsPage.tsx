@@ -201,7 +201,7 @@ export default function AuditsPage({context,siteName,onOpenReport,initialAuditId
         </>}
       </section>
     </RecordWorkspace>
-    {showReport&&audit?.reportSnapshot&&<AuditReport snapshot={audit.reportSnapshot} auditId={audit.id} onClose={()=>setShowReport(false)}/>}
+    {showReport&&audit?.reportSnapshot&&<AuditReport snapshot={audit.reportSnapshot} auditId={audit.id} onClose={()=>setShowReport(false)} onOpenFinding={onOpenReport ? id=>{setShowReport(false);onOpenReport(id);} : undefined}/>}
     {recordDiscussion&&audit&&<ActionDiscussion key={`audit-${audit.id}`} context={context} actionId={audit.id} targetType="audit" title={audit.title} onClose={()=>setRecordDiscussion(false)}/>}
   </div>;
 }

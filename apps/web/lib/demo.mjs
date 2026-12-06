@@ -48,12 +48,59 @@ function safetyFields(input){
  if(!safetyWorkUnit||(!validNearMiss&&!validIncident))throw new Error('Vérifiez l’unité de travail, la classification SST et les personnes touchées.');
  return {safetyRelated:true,safetyWorkUnit,safetyOutcome,lostWorkDays,affectedPersons};
 }
+function createDemoReport(s,input){
+   const site=s.sites.find(value=>value.id===input.siteId);
+   if(!site)throw new Error('Sélectionnez un site de démonstration.');
+   if(!input.title?.trim()||!input.description?.trim()||!['incident','near_miss','nonconformity','complaint'].includes(input.kind)||!['low','medium','high','critical'].includes(input.severity))throw new Error('Complétez le titre, la description, le type et la gravité.');
+   const occurred=Date.parse(input.occurredAt);
+   if(!Number.isFinite(occurred)||occurred>Date.now()+60000)throw new Error('La date de survenue est invalide.');
+   validateCost('0',input.currency);
+   if(input.supplierPartyId)unsupported();
+   const safety=safetyFields(input);
+   const report={
+    id:crypto.randomUUID(),siteId:site.id,siteName:site.name,title:input.title.trim(),description:input.description.trim(),
+    kind:input.kind,severity:input.severity,occurredAt:new Date(occurred).toISOString(),reportedBy:s.members[0].id,
+    status:'reported',revision:1,ownerId:null,verifierId:null,correction:input.correction?.trim()||'',rootCause:'',
+    fiveWhys:[],ishikawa:{},causeTree:[],costAmount:'0',currency:input.currency,supplierPartyId:null,supplierName:null,
+    effectiveness:'not_evaluated',effectivenessNote:null,reviewedBy:null,reviewedAt:null,closedAt:null,
+    createdAt:now(),updatedAt:now(),attachmentsSha256:'démo — aucun fichier',...safety,
+   };
+   s.reports.unshift(report);
+   history(s,report.id,null,reportSnapshot(report),'INSERT');
+ return report;
+}
+function demoAuditPlan(state,input){
+ const site=state.sites.find(site=>site.id===input.siteId);
+ const {leadId,auditeeId,startsOn,endsOn}=input;
+ if(!site||!input.title?.trim()||!input.standard?.trim()||!input.scope?.trim()||!startsOn||!endsOn||startsOn>endsOn||leadId===auditeeId||
+  ![leadId,auditeeId].every(id=>state.members.some(member=>member.id===id)))throw new Error('Vérifiez le site, le référentiel, la période et les deux responsables.');
+ return {siteId:site.id,siteName:site.name,leadId,auditeeId,startsOn,endsOn,title:input.title.trim(),standard:input.standard.trim(),scope:input.scope.trim()};
+}
 export async function demoApi(path,tenantId,options={}){
  options.signal?.throwIfAborted();
  const stored=read(),s=options.method&&options.method!=='GET'?structuredClone(stored):stored,url=new URL(path,'https://demo.invalid/'),q=url.searchParams,[kind,id,command]=url.pathname.slice(1).split('/'),method=options.method||'GET',input=options.body?JSON.parse(String(options.body)):{};
  if(tenantId&&tenantId!==s.tenant.id)throw new Error('Cette entreprise ne fait pas partie de la démonstration.');
  let result;
- const detail=(collection,item)=>kind==='reports'?{report:item,actions:s.actions.filter(a=>a.reportId===item.id),auditSource:null,auditActionSuggestionDecision:null,auditActionSuggestionDetail:null}:kind==='risks'?{risk:item,actions:s.actions.filter(a=>a.riskId===item.id)}:kind==='audits'?{audit:item,findings:[],templateUses:[],leadQualificationReady:false}:item;
+ const detail=(collection,item)=>{
+  if(kind==='reports'){
+   const audit=s.audits.find(audit=>audit.findings?.some(finding=>finding.reportId===item.id));
+   const finding=audit?.findings.find(finding=>finding.reportId===item.id);
+   const actions=s.actions.filter(action=>action.reportId===item.id);
+   const ignored=item.demoAuditSuggestion;
+   const accepted=audit&&actions[0]?{decision:'accepted',actorName:s.members[0].name,occurredAt:actions[0].createdAt,reason:null,actionId:actions[0].id}:null;
+   return {report:item,actions,
+    auditSource:audit?{auditId:audit.id,title:audit.title,standard:audit.standard,clause:audit.checklist.find(row=>row.id===finding.itemId)?.clause||''}:null,
+    auditActionSuggestionDecision:ignored?'ignored':audit&&actions.length?'accepted':null,
+    auditActionSuggestionDetail:ignored||accepted,
+   };
+  }
+  if(kind==='risks')return {risk:item,actions:s.actions.filter(action=>action.riskId===item.id)};
+  if(kind==='audits')return {audit:item,findings:(item.findings||[]).map(finding=>({...finding,
+   reportStatus:s.reports.find(report=>report.id===finding.reportId)?.status,
+   actions:s.actions.filter(action=>action.reportId===finding.reportId),
+  })),templateUses:[],leadQualificationReady:true,teamMembers:[],teamSnapshot:[]};
+  return item;
+ };
  const action=(data,links={})=>{const site=s.sites.find(x=>x.id===data.siteId);const owner=s.members.find(x=>x.id===data.ownerId);if(!site||!owner)throw new Error('Sélectionnez un site et un responsable de démonstration.');const item={id:crypto.randomUUID(),title:data.title,origin:'Démonstration',siteId:site.id,siteName:site.name,ownerId:owner.id,ownerName:owner.name,priority:data.priority||'normal',status:'open',dueDate:data.dueDate||null,version:1,createdAt:now(),updatedAt:now(),reportId:null,riskId:null,obligationId:null,...links};s.actions.unshift(item);history(s,item.id,null,item,'INSERT');return item;};
  if(kind==='me')result={actor:s.members[0],tenants:[s.tenant],authentication:'demo'};
  else if(kind==='context')result={actor:s.members[0],tenant:s.tenant,sites:s.sites,members:s.members,canWrite:true,documentReviewers:Object.fromEntries(s.sites.map(site=>[site.id,s.members]))};
@@ -108,26 +155,59 @@ export async function demoApi(path,tenantId,options={}){
  }
  else if(['reports','risks','obligations','audits'].includes(kind)){
   const collection=s[kind],item=collection.find(x=>x.id===id);
-  if(kind==='reports'&&!id&&method==='POST'){
-   const site=s.sites.find(value=>value.id===input.siteId);
-   if(!site)throw new Error('Sélectionnez un site de démonstration.');
-   if(!input.title?.trim()||!input.description?.trim()||!['incident','near_miss','nonconformity','complaint'].includes(input.kind)||!['low','medium','high','critical'].includes(input.severity))throw new Error('Complétez le titre, la description, le type et la gravité.');
-   const occurred=Date.parse(input.occurredAt);
-   if(!Number.isFinite(occurred)||occurred>Date.now()+60000)throw new Error('La date de survenue est invalide.');
-   validateCost('0',input.currency);
-   if(input.supplierPartyId)unsupported();
-   const safety=safetyFields(input);
-   const report={
-    id:crypto.randomUUID(),siteId:site.id,siteName:site.name,title:input.title.trim(),description:input.description.trim(),
-    kind:input.kind,severity:input.severity,occurredAt:new Date(occurred).toISOString(),reportedBy:s.members[0].id,
-    status:'reported',revision:1,ownerId:null,verifierId:null,correction:input.correction?.trim()||'',rootCause:'',
-    fiveWhys:[],ishikawa:{},causeTree:[],costAmount:'0',currency:input.currency,supplierPartyId:null,supplierName:null,
-    effectiveness:'not_evaluated',effectivenessNote:null,reviewedBy:null,reviewedAt:null,closedAt:null,
-    createdAt:now(),updatedAt:now(),attachmentsSha256:'démo — aucun fichier',...safety,
-   };
-   s.reports.unshift(report);
-   history(s,report.id,null,reportSnapshot(report),'INSERT');
-   result=detail(collection,report);
+  if(kind==='audits'&&!id&&method==='POST'){
+   const plan=demoAuditPlan(s,input);
+   const audit={...plan,id:crypto.randomUUID(),createdBy:s.members[0].id,status:'planned',revision:1,
+    checklist:[],findings:[],conclusion:'',replanReason:'',leadQualificationId:null,leadQualificationSnapshot:null,
+    completedAt:null,reportSnapshot:null,createdAt:now(),updatedAt:now()};
+   collection.unshift(audit);history(s,audit.id,null,audit,'INSERT');result=detail(collection,audit);
+  }else if(kind==='audits'&&item&&command==='report-distribution'&&method==='GET'){
+   result={items:[],candidates:[]};
+  }else if(kind==='audits'&&item&&method!=='GET'){
+   if(item.revision!==input.revision)throw new Error('L’audit a changé. Actualisez la fiche.');
+   const before=structuredClone(item);
+   const findings=item.findings||[];
+   if(command==='plan'&&method==='PATCH'&&item.status==='planned'){
+    Object.assign(item,demoAuditPlan(s,{...input,siteId:item.siteId}),{replanReason:input.reason?.trim()||''});
+   }else if(command==='checklist'&&method==='PATCH'&&['planned','in_progress'].includes(item.status)){
+    const rows=input.checklist;
+    if(!Array.isArray(rows)||rows.length>30||new Set(rows.map(row=>row.id)).size!==rows.length||rows.some(row=>!row.id||!row.clause?.trim()||!row.question?.trim()||!['pending','conform','nonconform','not_applicable'].includes(row.result)))throw new Error('Vérifiez les questions, clauses et résultats.');
+    if(item.status==='planned'&&rows.some(row=>row.result!=='pending'||row.evidence))throw new Error('Démarrez l’audit avant la saisie des résultats.');
+    if(item.status==='in_progress'&&(rows.length!==item.checklist.length||item.checklist.some(old=>!rows.some(row=>row.id===old.id&&row.question===old.question&&row.clause===old.clause))||findings.some(finding=>!rows.some(row=>row.id===finding.itemId&&row.result==='nonconform'))))throw new Error('La structure et les constats de la checklist sont figés.');
+    if(item.leadId!==s.members[0].id)throw new Error('La checklist est réservée au responsable d’audit.');
+    item.checklist=rows;
+   }else if(command==='findings'&&method==='POST'&&item.status==='in_progress'){
+    if(item.leadId!==s.members[0].id)throw new Error('Le constat est réservé au responsable d’audit.');
+    const row=item.checklist.find(row=>row.id===input.itemId);
+    if(row?.result!=='nonconform'||!row.evidence?.trim()||findings.some(finding=>finding.itemId===row.id))throw new Error('Enregistrez un écart avec preuve, sans constat existant.');
+    const report=createDemoReport(s,{siteId:item.siteId,kind:'nonconformity',severity:input.severity,currency:input.currency,occurredAt:now(),
+     title:`${item.standard} · ${row.clause} · ${row.question}`.slice(0,300),description:`Audit : ${item.title}
+Clause : ${row.clause}
+Preuve : ${row.evidence}`});
+    item.findings=[...findings,{id:crypto.randomUUID(),itemId:row.id,reportId:report.id,createdBy:s.members[0].id,createdAt:now()}];
+   }else if(command==='decisions'&&method==='POST'){
+    const {command:decision}=input;
+    const conclusion=input.conclusion?.trim()||'';
+    if(!['start','complete','cancel'].includes(decision)||item.status!==(decision==='complete'?'in_progress':'planned'))throw new Error('Cette décision ne correspond pas à l’étape de l’audit.');
+    if(decision!=='cancel'&&item.leadId!==s.members[0].id)throw new Error('Cette décision est réservée au responsable d’audit.');
+    if(decision==='start'&&!item.checklist.length)throw new Error('Ajoutez au moins une question.');
+    if(decision!=='start'&&!conclusion)throw new Error('Une conclusion ou un motif est requis.');
+    if(decision==='complete'&&item.checklist.some(row=>row.result==='pending'||!row.evidence?.trim()||(row.result==='nonconform'&&!findings.some(finding=>finding.itemId===row.id))))throw new Error('Complétez la checklist, les preuves et les constats.');
+    item.status={start:'in_progress',complete:'completed',cancel:'cancelled'}[decision];
+    item.conclusion=conclusion;
+    if(decision==='complete'){
+     item.completedAt=now();
+     const name=id=>s.members.find(member=>member.id===id)?.name;
+     const {id:auditId,title,standard,scope,siteId,siteName,startsOn,endsOn,leadId,auditeeId,completedAt,checklist}=item;
+     item.reportSnapshot={schemaVersion:1,auditId,title,standard,scope,siteId,siteName,startsOn,endsOn,leadId,auditeeId,completedAt,conclusion,
+      tenantName:s.tenant.name,leadName:name(leadId),auditeeName:name(auditeeId),completedBy:s.members[0].id,completedByName:s.members[0].name,
+      checklist:structuredClone(checklist),findings:findings.map(({itemId,reportId})=>({itemId,reportId}))};
+    }
+   }else unsupported();
+   item.revision++;item.updatedAt=now();
+   history(s,id,before,item,'UPDATE');result=detail(collection,item);
+  }else if(kind==='reports'&&!id&&method==='POST'){
+   result=detail(collection,createDemoReport(s,input));
   }else if(!id||id==='export'){
    if(method==='POST')unsupported();let scoped=filter(collection,q);
    for(const key of ['status','category','lifecycle','assessmentStatus']){const value=q.get(key==='assessmentStatus'?'assessment':key);if(value&&value!=='all')scoped=scoped.filter(x=>x[kind==='obligations'&&key==='status'?'assessmentStatus':key]===value);}
@@ -144,6 +224,12 @@ export async function demoApi(path,tenantId,options={}){
    if(cursor&&!start)throw new Error('Actualisez l’historique du signalement.');
    const items=events.slice(start,start+25);
    result={items,nextCursor:start+items.length<events.length?items.at(-1).id:null};
+  }
+  else if(kind==='reports'&&url.pathname.endsWith('/suggestions/audit-corrective-action/ignore')&&method==='POST'){
+   const reason=input.reason?.trim();
+   if(!reason||item.status!=='action_plan'||!detail(collection,item).auditSource||detail(collection,item).actions.length||item.demoAuditSuggestion)throw new Error('Cette décision n’est plus disponible ou nécessite un motif.');
+   updateReport(s,item,{demoAuditSuggestion:{decision:'ignored',reason,actorName:s.members[0].name,occurredAt:now(),actionId:null}},reason);
+   result=detail(collection,item);
   }
   else if(kind==='reports'&&command==='analysis'&&method==='PATCH'){
    checkReportRevision(item,input.revision);

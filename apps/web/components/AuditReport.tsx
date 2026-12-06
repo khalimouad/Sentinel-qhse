@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import type { AuditReportSnapshot } from '@sentinelle/contracts';
 const results={pending:'À évaluer',conform:'Conforme',nonconform:'Non conforme',not_applicable:'Non applicable'};
 /** Render only the frozen snapshot: do not resolve historical names from today's roster. */
-export default function AuditReport({snapshot,auditId,onClose}:{snapshot:AuditReportSnapshot;auditId:string;onClose:()=>void}) {
+export default function AuditReport({snapshot,auditId,onClose,onOpenFinding}:{snapshot:AuditReportSnapshot;auditId:string;onClose:()=>void;onOpenFinding?:(id:string)=>void}) {
   const dialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     const element=dialog.current;element?.showModal();
@@ -35,7 +35,7 @@ export default function AuditReport({snapshot,auditId,onClose}:{snapshot:AuditRe
       <section><h2>Périmètre et objectifs</h2><p className="audit-report-text">{snapshot.scope}</p></section>
       <section><h2>Résultats et preuves</h2>{snapshot.checklist.map((item,index)=>{
         const finding=snapshot.findings.find(finding=>finding.itemId===item.id);
-        return <section className="audit-report-item" key={item.id}><h3>{index+1}. Clause {item.clause} · {results[item.result]}</h3><p className="audit-report-text"><b>Question</b><br/>{item.question}</p><p className="audit-report-text"><b>Preuve / justification</b><br/>{item.evidence}</p>{finding&&<p className="audit-report-id">Non-conformité liée : {finding.reportId}</p>}</section>;
+        return <section className="audit-report-item" key={item.id}><h3>{index+1}. Clause {item.clause} · {results[item.result]}</h3><p className="audit-report-text"><b>Question</b><br/>{item.question}</p><p className="audit-report-text"><b>Preuve / justification</b><br/>{item.evidence}</p>{finding&&<p className="audit-report-id">Non-conformité liée : {finding.reportId}{onOpenFinding&&<> <button type="button" className="button button-outline audit-report-finding" onClick={()=>onOpenFinding(finding.reportId)}>Ouvrir la non-conformité</button></>}</p>}</section>;
       })}</section>
       {!!snapshot.templateSources?.length&&<section><h2>Origine des checklists</h2><p>Versions copiées lors de la préparation; les questions ci-dessus constituent le contenu final de l’audit.</p>{snapshot.templateSources.map(source=><div key={`${source.templateId}.${source.appliedRevision}`}><p>{source.code} · V{source.number} · {source.title} · Copié à la révision {source.appliedRevision}{source.sourceSiteId&&source.targetSiteId&&source.sourceSiteId!==source.targetSiteId?' · Partagé entre sites':''}</p><p className="audit-report-id">SHA-256 du modèle : {source.contentSha256}<br/>Site source : {source.sourceSiteId||'—'} · Site cible : {source.targetSiteId||'—'}<br/>Copié par : {source.appliedBy} · {source.appliedAt}</p></div>)}</section>}
       {!!snapshot.auditAttachments?.length&&<section><h2>Pièces jointes figées</h2><p>Les fichiers sont conservés dans le stockage privé. Leur intégrité est vérifiée lors du dépôt.</p>{snapshot.auditAttachments.map(file=><p key={file.id}>{file.filename} · {file.mimeType} · {(file.size/1024).toFixed(1)} Ko<br/><span className="audit-report-id">SHA-256 : {file.sha256} · ID : {file.id}</span></p>)}{snapshot.attachmentsSha256&&<p className="audit-report-id">Empreinte du manifeste : {snapshot.attachmentsSha256}</p>}</section>}
