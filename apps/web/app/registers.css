@@ -216,3 +216,50 @@
   .audit-report-dialog[open] { position: static; width: 100%; max-height: none; overflow: visible; margin: 0; border: 0; }
   .audit-report-controls, .audit-report-finding { display: none; }
 }
+
+.audit-programme-totals, .audit-programme-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 8px;
+  margin-block: 14px;
+}
+.audit-programme-totals > div { padding: 8px 12px; background: var(--sage); border-radius: 6px; }
+.audit-programme-totals dt { color: var(--muted); font-size: 13px; }
+.audit-programme-totals dd { margin: 0; font-size: 21px; font-weight: 700; }
+.audit-programme-month {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: center;
+  gap: 3px 6px;
+  min-height: 66px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+}
+.audit-programme-month > :is(span,em) { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+.audit-programme-month[aria-pressed=true] { border-color: var(--green); background: var(--sage); }
+.audit-programme-month:hover { border-color: var(--green); }
+.audit-programme-late dd, .audit-programme-month em { color: var(--danger); }
+.safety-metrics-page .stats-grid article { display: grid; align-content: start; gap: 4px; }
+.safety-metrics-page .stats-grid article b { font-size: 25px; line-height: 1.2; }
+.safety-metrics-page .stats-grid article span { font-size: 14px; color: var(--muted); }
+.safety-hours-table { min-width: 560px; }
+.attachments-heading, .attachments-heading > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.attachments-heading { justify-content: space-between; }
+.attachments-heading h3 { display: flex; align-items: center; gap: 6px; margin: 0; }
+.document-secondary { margin-block: 12px; border-block-start: 1px solid var(--line); }
+.document-secondary > summary { min-height: 44px; padding-block: 10px; font-weight: 650; }
+.document-secondary > .document-commands { padding-block: 4px 10px; }
+.document-evidence-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; margin: 0 0 12px; }
+.document-evidence-grid div { min-width: 0; }
+.document-evidence-grid dt { color: var(--muted); font-size: 13px; }
+.document-evidence-grid dd { margin: 3px 0 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .audit-programme-totals, .audit-programme-months, .safety-metrics-page .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .safety-ppe-page .responsive-register tbody td[data-label="Actions"] { display: flex; gap: 8px; flex-wrap: wrap; }
+  .safety-ppe-page .responsive-register tbody td[data-label="Actions"]::before { flex-basis: 100%; }
+}

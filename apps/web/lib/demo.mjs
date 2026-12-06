@@ -1,4 +1,6 @@
 // Browser-only fixtures. Never imported by API, authentication or database code.
+import { demoPpe, demoSafetyMetrics } from './demo-safety.mjs';
+import { decideDocument, validateParticipants } from '../../api/src/documents/workflow.mjs';
 import { decideReport, validateCost } from '../../api/src/reports/workflow.mjs';
 const KEY='sentinelle-demo-v1';
 const uid=(n)=>`d0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -25,7 +27,7 @@ function persist(state){try{localStorage.setItem(KEY,JSON.stringify(state));}cat
 export function resetDemo(){localStorage.removeItem(KEY);memory=seed();window.location.reload();}
 function page(items,q){const offset=Math.max(0,Number(q.get('offset')||0)),limit=Math.min(100,Math.max(1,Number(q.get('limit')||25)));return {items:items.slice(offset,offset+limit),total:items.length};}
 function filter(items,q){const search=(q.get('search')||'').toLowerCase();return items.filter(x=>(!q.get('siteId')||x.siteId===q.get('siteId'))&&(!search||`${x.title||x.name||''} ${x.description||''} ${x.sourceTitle||''} ${x.jurisdiction||''}`.toLowerCase().includes(search)));}
-function history(s,id,before,after,operation){const event={id:crypto.randomUUID(),actionId:id,actorId:members[0].id,actorName:members[0].name,occurredAt:now(),operation,before:structuredClone(before),after:structuredClone(after)};(s.history[id]||=[]).unshift(event);return event;}
+function history(s,id,before,after,operation,actor=s.members[0]){const event={id:crypto.randomUUID(),actionId:id,actorId:actor.id,actorName:actor.name,occurredAt:now(),operation,before:structuredClone(before),after:structuredClone(after)};(s.history[id]||=[]).unshift(event);return event;}
 function unsupported(){throw new Error('Cette opération n’est pas simulée dans cette démonstration. Aucun appel au service réel n’a été effectué.');}
 function checkReportRevision(report,revision){
  if(report.revision!==revision)throw new Error('Le signalement a changé. Actualisez la fiche.');
@@ -134,24 +136,86 @@ export async function demoApi(path,tenantId,options={}){
  }
  else if(kind==='processes'){if(method!=='GET')unsupported();result={items:[],total:0};}
  else if(kind==='ethics'){if(method!=='GET')unsupported();result=command==='relations'?{items:[],total:0,assessments:0,gifts:0,conflicts:0,donations:0}:id==='summary'?{asOf:now(),asOfDate:day(),thirdParties:{total:0,withAssessment:0,withoutAssessment:0,highRisk:0},assessments:{total:0,awaitingDecision:0,overdueReview:0},declarations:{gifts:0,conflicts:0,donations:0,awaitingDecision:0},controls:{total:0,plannedTests:0,overdueTests:0,completedTests:0,nonEffectiveTests:0,openActions:0,overdueItems:[]}}:{items:[],total:0};}
+ else if(kind==='safety-ppe')result=demoPpe(s,{query:q,id,operation:command,method,input,page});
+ else if(kind==='safety-metrics')result=demoSafetyMetrics(s,{query:q,id,method,input,page});
  else if(kind==='attachments'){if(method!=='GET')unsupported();result={items:[],canUpload:false,uploadEnabled:false,maxBytes:0,maxFiles:0};}
  else if(kind==='notifications')result=id==='unread-count'?{unread:0}:{items:[],total:0,unread:0};
  else if(kind==='audit-templates'||kind==='auditor-qualifications'){if(method!=='GET')unsupported();result=id?[]:{items:[],total:0};}
+ else if(kind==='audits'&&id==='programmes'&&method==='GET'&&!command)result=[];
  else if(kind==='audits'&&id==='programme'){
-  const year=Number(q.get('year')||new Date().getUTCFullYear()),audits=filter(s.audits,q).filter(a=>Number(a.startsOn.slice(0,4))<=year&&Number(a.endsOn.slice(0,4))>=year);
+  const year=Number(q.get('year')||new Date().getUTCFullYear()),audits=filter(s.audits,q).filter(a=>Number(a.startsOn.slice(0,4))<=year&&Number(a.endsOn.slice(0,4))>=year&&(!q.get('status')||a.status===q.get('status')));
   const counts=items=>({total:items.length,planned:items.filter(x=>x.status==='planned').length,inProgress:items.filter(x=>x.status==='in_progress').length,completed:items.filter(x=>x.status==='completed').length,cancelled:items.filter(x=>x.status==='cancelled').length,overdue:items.filter(x=>x.status==='planned'&&x.startsOn<day()).length});result={year,asOf:now(),counts:counts(audits),months:Array.from({length:12},(_,i)=>({month:i+1,...counts(audits.filter(a=>a.startsOn.slice(0,7)<=`${year}-${String(i+1).padStart(2,'0')}`&&a.endsOn.slice(0,7)>=`${year}-${String(i+1).padStart(2,'0')}`))}))};
  }
  else if(kind==='documents'){
-  const item=s.documents.find(x=>x.document.id===id);
-  if(!id){if(method!=='GET')unsupported();result=page(filter(s.documents.map(x=>x.document),q),q);}
+  const item=s.documents.find(entry=>entry.document.id===id);
+  const [, , ,versionId,operation]=url.pathname.slice(1).split('/');
+  const version=item?.versions.find(candidate=>candidate.id===versionId);
+  function draft(document,number){
+   const authorId=s.members[0].id;
+   validateParticipants(authorId,input.reviewerId,input.approverId);
+   if(!input.content?.trim()||![input.reviewerId,input.approverId].every(id=>s.members.some(member=>member.id===id)))throw new Error('Renseignez le contenu et les participants.');
+   const next={id:crypto.randomUUID(),number,content:input.content.trim(),status:'draft',authorId,reviewerId:input.reviewerId,approverId:input.approverId,
+    contentSha256:'démo — contenu fictif',attachmentsSha256:'démo — aucun fichier',revision:1,reviewedAt:null,approvedAt:null,decisionNote:null,acknowledged:false,createdAt:now()};
+   document.versions.unshift(next);
+   Object.assign(document.document,{lastVersion:number,status:'draft',updatedAt:now()});
+   history(s,document.document.id,null,next,'INSERT');
+   return document;
+  }
+  if(id==='evidence'&&method==='GET'){
+   result=s.documents.filter(entry=>entry.document.siteId===q.get('siteId')).flatMap(entry=>entry.versions
+    .filter(version=>version.status==='published').map(version=>({
+     id:version.id,label:`${entry.document.code} · v${version.number} · ${entry.document.title}`,
+    })));
+  }else if(!id&&method==='POST'){
+   const site=s.sites.find(site=>site.id===input.siteId);
+   if(!site||!input.code?.trim()||!input.title?.trim())throw new Error('Renseignez le site, le code et le titre.');
+   if(s.documents.some(entry=>entry.document.code===input.code.trim()))throw new Error('Ce code documentaire existe déjà.');
+   result=draft({document:{id:crypto.randomUUID(),code:input.code.trim(),title:input.title.trim(),siteId:site.id,siteName:site.name},versions:[]},1);
+   s.documents.unshift(result);
+  }else if(!id&&method==='GET')result=page(filter(s.documents.map(entry=>entry.document),q),q);
   else if(!item)throw new Error('Document fictif introuvable.');
-  else if(command==='history')result=s.history[id]||[];
-  else if(command==='versions'&&url.pathname.endsWith('/distribution-candidates')){if(method!=='GET')unsupported();result=page(filter(s.members,q),q);}
-  else if(command==='versions'&&url.pathname.endsWith('/reminders')){if(method!=='GET')unsupported();result={items:[],total:0};}
-  else if(command==='versions'&&url.pathname.endsWith('/distribution')){if(method!=='GET')unsupported();result={items:[],total:0,active:0,acknowledged:0};}
-  else if(command==='versions'&&url.pathname.endsWith('/acknowledgements')&&method==='GET'){const version=item.versions.find(v=>v.id===url.pathname.split('/')[4]);if(!version)throw new Error('Version introuvable.');result=page(version.acknowledged?[{userId:members[0].id,userName:members[0].name,acknowledgedAt:now()}]:[],q);}
-  else if(command==='versions'&&url.pathname.endsWith('/acknowledgements')){item.versions[0].acknowledged=true;result=item;}
-  else if(method==='GET')result=item;else unsupported();
+  else if(command==='history'&&method==='GET')result=s.history[id]||[];
+  else if(command==='versions'&&!versionId&&method==='POST'){
+   if(input.expectedLastVersion!==item.document.lastVersion||!['published','rejected'].includes(item.versions[0].status))throw new Error('Actualisez la version précédente.');
+   result=draft(item,item.document.lastVersion+1);
+  }
+  else if(command==='versions'&&operation==='distribution-candidates'&&method==='GET')result=page(filter(s.members,q),q);
+  else if(command==='versions'&&url.pathname.endsWith('/reminders')&&method==='GET')result={items:[],total:0};
+  else if(command==='versions'&&operation==='distribution'&&method==='GET')result={items:[],total:0,active:0,acknowledged:0};
+  else if(command==='versions'&&!version)throw new Error('Version fictive introuvable.');
+  else if(operation==='acknowledgements'&&method==='GET'){
+   result=page(version.acknowledged?[{userId:members[0].id,userName:members[0].name,acknowledgedAt:version.acknowledgedAt||version.createdAt}]:[],q);
+  }else if(operation==='acknowledgements'&&method==='POST'){
+   if(version.status!=='published')throw new Error('La lecture exige une version publiée.');
+   if(!version.acknowledged){
+    version.acknowledged=true;version.acknowledgedAt=now();
+   }
+   result=item;
+  }else if(command==='versions'&&method!=='GET'){
+   if(input.revision!==version.revision)throw new Error('La version a changé. Actualisez.');
+   const before=structuredClone(version);
+   let actor=s.members[0];
+   if(operation==='decisions'&&method==='POST'){
+    if(input.command==='reject'&&!input.note?.trim())throw new Error('Indiquez le motif du retour.');
+    actor=s.members.find(member=>member.id===(input.demoActorId||s.members[0].id));
+    if(!actor)throw new Error('Sélectionnez une personne fictive.');
+    version.status=decideDocument(version,input.command,actor.id,true);
+    if(input.command==='verify')version.reviewedAt=now();
+    if(input.command==='approve'){
+     version.approvedAt=now();
+     for(const other of item.versions)if(other!==version&&other.status==='published'){other.status='archived';other.revision++;}
+    }
+    version.decisionNote=input.note?.trim()||null;
+   }else if(operation==='withdrawals'&&method==='POST'&&version.status==='published'&&input.reason?.trim()){
+    version.status='withdrawn';version.decisionNote=input.reason.trim();
+   }else if(!operation&&method==='PATCH'&&version.status==='draft'&&version.authorId===s.members[0].id&&input.content?.trim()){
+    version.content=input.content.trim();
+   }else unsupported();
+   version.revision++;
+   Object.assign(item.document,{status:item.versions[0].status,updatedAt:now()});
+   history(s,id,before,version,'UPDATE',actor);
+   result=item;
+  }else if(method==='GET')result=item;else unsupported();
  }
  else if(['reports','risks','obligations','audits'].includes(kind)){
   const collection=s[kind],item=collection.find(x=>x.id===id);
@@ -211,12 +275,27 @@ Preuve : ${row.evidence}`});
   }else if(!id||id==='export'){
    if(method==='POST')unsupported();let scoped=filter(collection,q);
    for(const key of ['status','category','lifecycle','assessmentStatus']){const value=q.get(key==='assessmentStatus'?'assessment':key);if(value&&value!=='all')scoped=scoped.filter(x=>x[kind==='obligations'&&key==='status'?'assessmentStatus':key]===value);}
+   if(kind==='audits'&&q.get('year')){
+    const year=q.get('year'),month=q.get('month');
+    const start=month?`${year}-${month.padStart(2,'0')}`:`${year}-01`;
+    const end=month?start:`${year}-12`;
+    scoped=scoped.filter(audit=>audit.startsOn.slice(0,7)<=end&&audit.endsOn.slice(0,7)>=start);
+   }
    if(kind==='risks'&&q.get('likelihood'))scoped=scoped.filter(x=>x.residualLikelihood===Number(q.get('likelihood'))&&x.residualSeverity===Number(q.get('severity')));
    if(id==='export'&&scoped.length>10000)throw new Error('L’export dépasse 10 000 résultats. Affinez les filtres.');
    result=id==='export'?{items:scoped,total:scoped.length}:page(scoped,q);
    if(kind==='risks'){const base=filter(collection,q).filter(x=>!q.get('status')||x.status===q.get('status'));result={...result,scopeTotal:base.length,overdue:base.filter(x=>x.reviewOverdue).length,matrix:base.map(x=>({likelihood:x.residualLikelihood,severity:x.residualSeverity,count:1}))};}
    if(kind==='obligations')result={...result,unverified:scoped.filter(x=>x.sourceStatus==='unverified').length,overdue:scoped.filter(x=>x.reviewOverdue).length};
   }else if(!item)throw new Error('Exemple de démonstration introuvable.');
+  else if(kind==='obligations'&&command==='assessments'&&method==='POST'){
+   if(item.revision!==input.revision||item.lifecycle!=='active'||item.sourceStatus!=='verified')throw new Error('Actualisez la fiche et vérifiez la référence.');
+   const {ownerId,status,note,evidenceReference,nextReviewOn}=input;
+   if(!s.members.some(member=>member.id===ownerId)||!['compliant','partial','noncompliant','not_applicable'].includes(status)||!note?.trim()||!evidenceReference?.trim()||!nextReviewOn||nextReviewOn<day())throw new Error('Complétez la conclusion, la preuve et la prochaine revue.');
+   if(['compliant','not_applicable'].includes(status)&&s.actions.some(action=>action.obligationId===item.id&&action.status==='open'))throw new Error('Terminez les actions liées avant de conclure.');
+   const before=structuredClone(item);
+   Object.assign(item,{ownerId,assessmentStatus:status,assessmentNote:note.trim(),evidenceReference:evidenceReference.trim(),nextReviewOn,assessedAt:now(),assessedBy:s.members[0].id,lastChangeNote:note.trim(),reviewOverdue:false,revision:item.revision+1,updatedAt:now()});
+   history(s,id,reportSnapshot(before),reportSnapshot(item),'ASSESS');result=item;
+  }
   else if(kind==='reports'&&command==='history'&&method==='GET'){
    const events=s.history[id]||[];
    const cursor=q.get('cursor');

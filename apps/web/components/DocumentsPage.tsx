@@ -15,7 +15,9 @@ import GuidedForm, { WizardPage } from './ui/GuidedForm';
 const labels: Record<DocumentStatus,string> = { draft: 'Brouillon', in_review: 'En vérification', pending_approval: 'À approuver', published: 'Publié', rejected: 'À reprendre', archived: 'Archivé', withdrawn: 'Retiré' };
 const message = (error: unknown) => error instanceof Error ? error.message : 'Une erreur est survenue.';
 
-export default function DocumentsPage({ context,siteName,initialDocumentId }: { context: WorkspaceContext; siteName: string; initialDocumentId?:string }) {
+export default function DocumentsPage({ context,siteName,initialDocumentId,demo=false }: { context: WorkspaceContext; siteName: string; initialDocumentId?:string;demo?:boolean }) {
+  const [demoActorId,setDemoActorId] = useState(context.actor.id);
+  const workflowActorId = demo ? demoActorId : context.actor.id;
   const [documents,setDocuments] = useState<DocumentSummary[]>([]);
   const [page,setPage] = useState(0);
   const [total,setTotal] = useState(0);
@@ -85,7 +87,7 @@ export default function DocumentsPage({ context,siteName,initialDocumentId }: { 
     let note: string | undefined;
     if (command==='reject') { note=window.prompt('Motif du retour à l’auteur :')?.trim(); if (!note) return; }
     else if (!window.confirm(command==='approve' ? 'J’approuve cette version et autorise sa publication sous mon identité.' : command==='verify' ? 'Je confirme avoir vérifié cette version.' : 'Soumettre cette version ? Son contenu sera figé.')) return;
-    await mutate(`documents/${detail.document.id}/versions/${version.id}/decisions`,{ revision: version.revision,command,...(note ? { note } : {}) });
+    await mutate(`documents/${detail.document.id}/versions/${version.id}/decisions`,{ revision: version.revision,command,...(demo ? {demoActorId:workflowActorId} : {}),...(note ? { note } : {}) });
   }
   async function withdrawVersion(){
     if(!detail||!version||version.status!=='published')return;
@@ -132,23 +134,41 @@ export default function DocumentsPage({ context,siteName,initialDocumentId }: { 
       <section className="panel document-detail" aria-label="Contenu du document">
         {!detail || !version ? <div className="document-start"><FileText size={32} /><h2>Votre référentiel documentaire</h2><p>Sélectionnez un document ou créez un premier brouillon pour démarrer son circuit de validation.</p><div className="document-flow">Rédaction <span>→</span> Vérification <span>→</span> Approbation <span>→</span> Diffusion</div></div> : <>
           <div className="document-title"><div><span className="section-kicker">{detail.document.code} · {detail.document.siteName}</span><h2>{detail.document.title}</h2></div><button className="button" disabled={pending||fileBusy || !context.canWrite || !['published','rejected'].includes(detail.versions[0].status) || detail.versions[0].number!==detail.document.lastVersion} onClick={()=>setForm('version')}><Plus size={14} /> Nouvelle version</button></div>
+          {demo && <label className="field-label demo-document-role">Personne simulée pour la décision
+            <select value={demoActorId} onChange={event=>setDemoActorId(event.target.value)} disabled={pending||fileBusy}>
+              {context.members.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}
+            </select>
+          </label>}
           <div className="version-bar"><label>Version <select value={version.id} disabled={pending||fileBusy} onChange={e=>{ selection.current++; setSelectedVersion(e.target.value); setHistory(null); setReceipts(null); }}>{detail.versions.map(item=><option key={item.id} value={item.id}>v{item.number} · {labels[item.status]}</option>)}</select></label><span className={`document-status status-${version.status}`}>{labels[version.status]}</span></div>
           <div className="document-people"><span>Auteur <b>{name(version.authorId)}</b></span><span>Vérificateur <b>{name(version.reviewerId)}</b></span><span>Approbateur <b>{name(version.approverId)}</b></span></div>
           {version.status==='draft' && version.authorId===context.actor.id && context.canWrite ? <label className="field-label">Contenu du brouillon<textarea maxLength={15000} rows={15} value={content} onChange={e=>setContent(e.target.value)} disabled={pending||fileBusy} /></label> : <pre className="document-content">{version.content}</pre>}
           {version.decisionNote && <div className="document-decision-note"><b>Commentaire de décision</b><p>{version.decisionNote}</p></div>}
-          <AttachmentsPanel key={version.id} tenantId={tenant} parentType="document_version" parentId={version.id} disabled={pending||content.trim()!==version.content} onChanged={refreshFiles} onBusyChange={setFileBusy}/>
-          {version.status==='draft'&&content.trim()!==version.content&&<p className="attachments-hint">Enregistrez le contenu avant de gérer les pièces jointes.</p>}
           <div className="document-commands">
-            {context.canWrite && version.status==='draft' && version.authorId===context.actor.id && <><button className="button" disabled={pending||fileBusy || content.trim()===version.content || !content.trim()} onClick={()=>void mutate(`documents/${detail.document.id}/versions/${version.id}`,{ revision: version.revision,content },'PATCH')}>Enregistrer</button><button className="button button-primary" disabled={pending||fileBusy || content.trim()!==version.content} onClick={()=>void decide('submit')}>Soumettre pour vérification</button></>}
-            {context.canWrite && version.status==='in_review' && version.reviewerId===context.actor.id && <><button className="button" disabled={pending||fileBusy} onClick={()=>void decide('reject')}>Retourner à l’auteur</button><button className="button button-primary" disabled={pending||fileBusy} onClick={()=>void decide('verify')}><Check size={14} /> Vérifier</button></>}
-            {context.canWrite && version.status==='pending_approval' && version.approverId===context.actor.id && <><button className="button" disabled={pending||fileBusy} onClick={()=>void decide('reject')}>Retourner à l’auteur</button><button className="button button-primary" disabled={pending||fileBusy} onClick={()=>void decide('approve')}><ShieldCheck size={14} /> Approuver et publier</button></>}
+            {context.canWrite && version.status==='draft' && version.authorId===workflowActorId && <><button className="button" disabled={pending||fileBusy || content.trim()===version.content || !content.trim()} onClick={()=>void mutate(`documents/${detail.document.id}/versions/${version.id}`,{ revision: version.revision,content },'PATCH')}>Enregistrer</button><button className="button button-primary" disabled={pending||fileBusy || content.trim()!==version.content} onClick={()=>void decide('submit')}>Soumettre pour vérification</button></>}
+            {context.canWrite && version.status==='in_review' && version.reviewerId===workflowActorId && <><button className="button" disabled={pending||fileBusy} onClick={()=>void decide('reject')}>Retourner à l’auteur</button><button className="button button-primary" disabled={pending||fileBusy} onClick={()=>void decide('verify')}><Check size={14} /> Vérifier</button></>}
+            {context.canWrite && version.status==='pending_approval' && version.approverId===workflowActorId && <><button className="button" disabled={pending||fileBusy} onClick={()=>void decide('reject')}>Retourner à l’auteur</button><button className="button button-primary" disabled={pending||fileBusy} onClick={()=>void decide('approve')}><ShieldCheck size={14} /> Approuver et publier</button></>}
             {version.status==='published' && <button className="button button-primary" disabled={pending||fileBusy || version.acknowledged} onClick={()=>{ if(window.confirm('Je confirme avoir pris connaissance de cette version.')) void mutate(`documents/${detail.document.id}/versions/${version.id}/acknowledgements`,{}); }}><Check size={14} /> {version.acknowledged ? 'Lecture confirmée' : 'Confirmer ma lecture'}</button>}
+          </div>
+          <details className="document-secondary">
+            <summary>Suivi, historique et retrait</summary>
+            <div className="document-commands">
             {context.canWrite&&version.status==='published'&&<button className="button button-outline" disabled={pending||fileBusy} onClick={()=>void withdrawVersion()}>Retirer la publication</button>}
             {context.canWrite&&['published','archived'].includes(version.status)&&<button className="button" disabled={pending||fileBusy} onClick={()=>void showReceipts()}>Lectures confirmées</button>}
             <button className="button button-outline" disabled={pending||fileBusy} onClick={()=>setRecordDiscussion(true)}>Commentaires du document</button>
             <button className="button" disabled={pending||fileBusy} onClick={()=>void showHistory()}><Clock3 size={14} /> Historique</button>
-          </div>
-          <div className="document-evidence"><span>Empreinte SHA-256</span><code>{version.contentSha256}</code><span>Empreinte du manifeste des pièces jointes</span><code>{version.attachmentsSha256}</code>{version.reviewedAt && <span>Vérifié le {new Date(version.reviewedAt).toLocaleString('fr-FR')}</span>}{version.approvedAt && <span>Approuvé le {new Date(version.approvedAt).toLocaleString('fr-FR')}</span>}</div>
+            </div>
+          </details>
+          <AttachmentsPanel key={version.id} tenantId={tenant} parentType="document_version" parentId={version.id} disabled={pending||content.trim()!==version.content} onChanged={refreshFiles} onBusyChange={setFileBusy}/>
+          {version.status==='draft'&&content.trim()!==version.content&&<p className="attachments-hint">Enregistrez le contenu avant de gérer les pièces jointes.</p>}
+          <details className="document-secondary">
+            <summary>Traçabilité de cette version</summary>
+            <dl className="document-evidence-grid">
+              <div><dt>Empreinte du contenu</dt><dd><code>{version.contentSha256}</code></dd></div>
+              <div><dt>Empreinte des pièces jointes</dt><dd><code>{version.attachmentsSha256}</code></dd></div>
+              {version.reviewedAt && <div><dt>Vérifié le</dt><dd>{new Date(version.reviewedAt).toLocaleString('fr-FR')}</dd></div>}
+              {version.approvedAt && <div><dt>Approuvé le</dt><dd>{new Date(version.approvedAt).toLocaleString('fr-FR')}</dd></div>}
+            </dl>
+          </details>
           {context.canWrite&&['published','archived'].includes(version.status)&&<DocumentDistribution key={`${version.id}-${version.acknowledged}`} context={context} documentId={detail.document.id} versionId={version.id} published={version.status==='published'}/>}
           {receipts&&<div className="document-history"><h3>Lectures confirmées · {receipts.total}</h3><p>Confirmations reçues pour cette version. Ce relevé ne définit pas de destinataires obligatoires.</p>{receipts.items.map(item=><div key={item.userId}><b>{item.userName||'Compte non actif'}</b><span>{new Date(item.acknowledgedAt).toLocaleString('fr-FR')}</span></div>)}<div className="pagination"><button type="button" className="button button-outline" disabled={pending||receipts.offset===0} onClick={()=>void showReceipts(Math.max(0,receipts.offset-25))}>Précédent</button><button type="button" className="button button-outline" disabled={pending||receipts.offset+25>=receipts.total} onClick={()=>void showReceipts(receipts.offset+25)}>Suivant</button></div></div>}
           {history && <div className="document-history"><h3>Historique des versions</h3>{history.length ? history.map(event=><div key={event.id}><b>{event.operation==='INSERT' ? 'Version créée' : `${labels[event.before?.status as DocumentStatus] || 'Brouillon'} → ${labels[event.after.status as DocumentStatus] || 'Brouillon'}`}</b><span>{name(event.actorId)} · {new Date(event.occurredAt).toLocaleString('fr-FR')}</span></div>) : <p>Aucun événement accessible.</p>}</div>}
