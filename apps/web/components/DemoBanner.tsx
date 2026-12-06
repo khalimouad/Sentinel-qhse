@@ -13,7 +13,7 @@ export default function DemoBanner() {
     <details>
       <summary><FlaskConical size={15} /> Mode démo <ChevronDown size={14} /></summary>
       <div className="demo-disclosure-content">
-        <p>Vous utilisez des données fictives. Les actions et commentaires restent dans ce navigateur. Aucun fichier n’est envoyé.</p>
+        <p>Vous utilisez des données fictives. Les signalements, actions et commentaires restent dans ce navigateur. Aucun fichier n’est envoyé.</p>
         <nav aria-label="Options de démonstration">
           <a href="/demo">Espace QHSE</a>
           <a href="/demo/admin">Administration fictive</a>

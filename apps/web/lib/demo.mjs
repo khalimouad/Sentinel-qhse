@@ -1,4 +1,5 @@
 // Browser-only fixtures. Never imported by API, authentication or database code.
+import { decideReport, validateCost } from '../../api/src/reports/workflow.mjs';
 const KEY='sentinelle-demo-v1';
 const uid=(n)=>`d0000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 export const demoPath=()=>typeof window!=='undefined'&&(window.location.pathname==='/demo'||window.location.pathname.startsWith('/demo/'));
@@ -11,7 +12,7 @@ function seed(){
  const base={createdAt:now(),updatedAt:now(),revision:1,siteId:sites[0].id,siteName:sites[0].name,ownerId:members[0].id,createdBy:members[1].id};
  return {schema:1,tenant:{...tenant},members:structuredClone(members),sites:structuredClone(sites),
  actions:[['Vérifier les extincteurs — exercice fictif',-3,'high'],['Réviser la procédure d’accueil — exemple',7,'normal'],['Former l’équipe au tri — exemple',20,'normal']].map(([title,offset,priority],i)=>({id:uid(10+i),title,origin:'Démonstration',siteId:sites[i%2].id,siteName:sites[i%2].name,ownerId:members[0].id,ownerName:members[0].name,priority,status:'open',dueDate:day(offset),version:1,createdAt:now(),updatedAt:now(),reportId:null,riskId:null,obligationId:null})),
- reports:[{...base,id:uid(20),title:'Sol glissant dans l’atelier — exemple fictif',description:'Scénario de démonstration : une fuite d’eau a été signalée et la zone a été balisée.',kind:'near_miss',severity:'medium',occurredAt:now(),reportedBy:members[0].id,status:'reported',verifierId:members[1].id,correction:'Zone balisée — simulation',rootCause:'',fiveWhys:[],ishikawa:{},costAmount:'0',currency:'XOF',effectiveness:'not_evaluated',effectivenessNote:null,reviewedBy:null,reviewedAt:null,closedAt:null,attachmentsSha256:'démo — aucun fichier'}],
+ reports:[{...base,id:uid(20),title:'Sol glissant dans l’atelier — exemple fictif',description:'Scénario de démonstration : une fuite d’eau a été signalée et la zone a été balisée.',kind:'near_miss',severity:'medium',occurredAt:now(),reportedBy:members[0].id,status:'reported',ownerId:members[1].id,verifierId:members[0].id,correction:'Zone balisée — simulation',rootCause:'',fiveWhys:[],ishikawa:{},costAmount:'0',currency:'XOF',effectiveness:'not_evaluated',effectivenessNote:null,reviewedBy:null,reviewedAt:null,closedAt:null,attachmentsSha256:'démo — aucun fichier'}],
  risks:[{...base,id:uid(30),title:'Chute de plain-pied — exemple fictif',description:'Exemple de cotation pour explorer la matrice.',category:'safety',inherentLikelihood:4,inherentSeverity:3,residualLikelihood:2,residualSeverity:3,inherentScore:12,residualScore:6,controls:'Balisage et inspection quotidienne — simulation',nextReviewOn:day(30),reviewOverdue:false,status:'active',acceptanceNote:null,acceptedBy:null,acceptedAt:null,lastChangeNote:'Exemple initial'}],
  obligations:[{...base,id:uid(40),title:'Contrôle périodique — obligation fictive',jurisdiction:'FR',sourceTitle:'Texte fictif de démonstration (sans valeur réglementaire)',sourceVersion:'Exemple 1',article:'Article fictif 1',sourceUrl:'https://example.com',excerpt:'Ce contenu est inventé pour la démonstration. Il ne constitue pas une référence réglementaire.',sourceSha256:'démo — référence fictive',nextReviewOn:day(45),reviewOverdue:false,lifecycle:'active',sourceStatus:'verified',verificationNote:'Vérification simulée, aucune portée juridique.',verifiedBy:members[2].id,verifiedAt:now(),assessmentStatus:'not_assessed',assessmentNote:null,evidenceReference:null,assessedBy:null,assessedAt:null,lastChangeNote:'Exemple fictif'}],
  documents:[{document:{id:uid(50),code:'DEMO-001',title:'Accueil sécurité — procédure fictive',siteId:sites[0].id,siteName:sites[0].name,lastVersion:1,status:'published',updatedAt:now()},versions:[{id:uid(51),number:1,content:'DOCUMENT DE DÉMONSTRATION\n\n1. Se présenter à l’accueil.\n2. Lire les consignes du site.\n3. Signaler tout danger au responsable.\n\nExemple fictif, à ne pas utiliser comme procédure réelle.',contentSha256:'démo — contenu fictif',attachmentsSha256:'démo — aucun fichier',status:'published',authorId:members[1].id,reviewerId:members[2].id,approverId:members[0].id,revision:1,reviewedAt:now(),approvedAt:now(),decisionNote:'Approbation simulée',acknowledged:false,createdAt:now()}]}],
@@ -26,12 +27,33 @@ function page(items,q){const offset=Math.max(0,Number(q.get('offset')||0)),limit
 function filter(items,q){const search=(q.get('search')||'').toLowerCase();return items.filter(x=>(!q.get('siteId')||x.siteId===q.get('siteId'))&&(!search||`${x.title||x.name||''} ${x.description||''} ${x.sourceTitle||''} ${x.jurisdiction||''}`.toLowerCase().includes(search)));}
 function history(s,id,before,after,operation){const event={id:crypto.randomUUID(),actionId:id,actorId:members[0].id,actorName:members[0].name,occurredAt:now(),operation,before:structuredClone(before),after:structuredClone(after)};(s.history[id]||=[]).unshift(event);return event;}
 function unsupported(){throw new Error('Cette opération n’est pas simulée dans cette démonstration. Aucun appel au service réel n’a été effectué.');}
+function checkReportRevision(report,revision){
+ if(report.revision!==revision)throw new Error('Le signalement a changé. Actualisez la fiche.');
+}
+function reportSnapshot(report){
+ return Object.fromEntries(Object.entries(report).map(([key,value])=>[key.replace(/[A-Z]/g,letter=>'_'+letter.toLowerCase()),value]));
+}
+function updateReport(state,report,changes,note){
+ const before=reportSnapshot(report);
+ Object.assign(report,changes,{revision:report.revision+1,updatedAt:now(),lastChangeNote:note});
+ history(state,report.id,before,reportSnapshot(report),'UPDATE');
+}
+function safetyFields(input){
+ if(!input.safetyRelated)return {safetyRelated:false,safetyWorkUnit:'',safetyOutcome:'not_applicable',lostWorkDays:0,affectedPersons:0};
+ const {kind,safetyOutcome,lostWorkDays=0,affectedPersons=0}=input;
+ const safetyWorkUnit=input.safetyWorkUnit?.trim();
+ const validNearMiss=kind==='near_miss'&&safetyOutcome==='near_miss'&&lostWorkDays===0&&affectedPersons===0;
+ const validIncident=kind==='incident'&&['first_aid','medical_treatment','lost_time','fatal'].includes(safetyOutcome)&&affectedPersons>=1&&
+  (safetyOutcome==='lost_time'?lostWorkDays>=1:safetyOutcome==='fatal'||lostWorkDays===0);
+ if(!safetyWorkUnit||(!validNearMiss&&!validIncident))throw new Error('Vérifiez l’unité de travail, la classification SST et les personnes touchées.');
+ return {safetyRelated:true,safetyWorkUnit,safetyOutcome,lostWorkDays,affectedPersons};
+}
 export async function demoApi(path,tenantId,options={}){
  options.signal?.throwIfAborted();
- const s=read(),url=new URL(path,'https://demo.invalid/'),q=url.searchParams,[kind,id,command]=url.pathname.slice(1).split('/'),method=options.method||'GET',input=options.body?JSON.parse(String(options.body)):{};
+ const stored=read(),s=options.method&&options.method!=='GET'?structuredClone(stored):stored,url=new URL(path,'https://demo.invalid/'),q=url.searchParams,[kind,id,command]=url.pathname.slice(1).split('/'),method=options.method||'GET',input=options.body?JSON.parse(String(options.body)):{};
  if(tenantId&&tenantId!==s.tenant.id)throw new Error('Cette entreprise ne fait pas partie de la démonstration.');
  let result;
- const detail=(collection,item)=>kind==='reports'?{report:item,actions:s.actions.filter(a=>a.reportId===item.id)}:kind==='risks'?{risk:item,actions:s.actions.filter(a=>a.riskId===item.id)}:kind==='audits'?{audit:item,findings:[],templateUses:[],leadQualificationReady:false}:item;
+ const detail=(collection,item)=>kind==='reports'?{report:item,actions:s.actions.filter(a=>a.reportId===item.id),auditSource:null,auditActionSuggestionDecision:null,auditActionSuggestionDetail:null}:kind==='risks'?{risk:item,actions:s.actions.filter(a=>a.riskId===item.id)}:kind==='audits'?{audit:item,findings:[],templateUses:[],leadQualificationReady:false}:item;
  const action=(data,links={})=>{const site=s.sites.find(x=>x.id===data.siteId);const owner=s.members.find(x=>x.id===data.ownerId);if(!site||!owner)throw new Error('Sélectionnez un site et un responsable de démonstration.');const item={id:crypto.randomUUID(),title:data.title,origin:'Démonstration',siteId:site.id,siteName:site.name,ownerId:owner.id,ownerName:owner.name,priority:data.priority||'normal',status:'open',dueDate:data.dueDate||null,version:1,createdAt:now(),updatedAt:now(),reportId:null,riskId:null,obligationId:null,...links};s.actions.unshift(item);history(s,item.id,null,item,'INSERT');return item;};
  if(kind==='me')result={actor:s.members[0],tenants:[s.tenant],authentication:'demo'};
  else if(kind==='context')result={actor:s.members[0],tenant:s.tenant,sites:s.sites,members:s.members,canWrite:true,documentReviewers:Object.fromEntries(s.sites.map(site=>[site.id,s.members]))};
@@ -53,7 +75,15 @@ export async function demoApi(path,tenantId,options={}){
   else if(command==='effectiveness'){if(method==='POST')unsupported();result={items:[],total:0};}
   else if(command==='comments'){
    if(method==='POST'){let comment=s.comments.find(x=>x.actionId===id&&x.key===input.idempotencyKey);if(!comment){comment={id:crypto.randomUUID(),actionId:id,authorId:members[0].id,authorName:members[0].name,body:input.body,createdAt:now(),key:input.idempotencyKey};s.comments.push(comment);}result=comment;}else result=page(s.comments.filter(x=>x.actionId===id).slice().reverse(),q);
-  }else if(method==='PATCH'){if(item.version!==input.version)throw new Error('Cette action a changé. Actualisez.');const before=structuredClone(item);item.status=input.status;item.version++;item.updatedAt=now();history(s,id,before,item,'UPDATE');result=item;}else result=item;
+  }else if(method==='PATCH'){if(item.version!==input.version)throw new Error('Cette action a changé. Actualisez.');const before=structuredClone(item);if(!['open','closed'].includes(input.status)) throw new Error('Statut de l’action invalide.');
+   item.status=input.status;item.version++;item.updatedAt=now();history(s,id,before,item,'UPDATE');
+   const report=s.reports.find(candidate=>candidate.id===item.reportId);
+   if(report&&before.status!==item.status){
+    const reopensReport=item.status==='open'&&['effectiveness_review','closed'].includes(report.status);
+    const changes=reopensReport?{status:'action_plan',effectiveness:'not_evaluated',effectivenessNote:null,reviewedBy:null,reviewedAt:null,closedAt:null}:{};
+    updateReport(s,report,changes,`Statut de l’action corrective modifié : ${item.id}`);
+   }
+   result=item;}else result=item;
  }
  else if(kind==='processes'){if(method!=='GET')unsupported();result={items:[],total:0};}
  else if(kind==='ethics'){if(method!=='GET')unsupported();result=command==='relations'?{items:[],total:0,assessments:0,gifts:0,conflicts:0,donations:0}:id==='summary'?{asOf:now(),asOfDate:day(),thirdParties:{total:0,withAssessment:0,withoutAssessment:0,highRisk:0},assessments:{total:0,awaitingDecision:0,overdueReview:0},declarations:{gifts:0,conflicts:0,donations:0,awaitingDecision:0},controls:{total:0,plannedTests:0,overdueTests:0,completedTests:0,nonEffectiveTests:0,openActions:0,overdueItems:[]}}:{items:[],total:0};}
@@ -78,7 +108,27 @@ export async function demoApi(path,tenantId,options={}){
  }
  else if(['reports','risks','obligations','audits'].includes(kind)){
   const collection=s[kind],item=collection.find(x=>x.id===id);
-  if(!id||id==='export'){
+  if(kind==='reports'&&!id&&method==='POST'){
+   const site=s.sites.find(value=>value.id===input.siteId);
+   if(!site)throw new Error('Sélectionnez un site de démonstration.');
+   if(!input.title?.trim()||!input.description?.trim()||!['incident','near_miss','nonconformity','complaint'].includes(input.kind)||!['low','medium','high','critical'].includes(input.severity))throw new Error('Complétez le titre, la description, le type et la gravité.');
+   const occurred=Date.parse(input.occurredAt);
+   if(!Number.isFinite(occurred)||occurred>Date.now()+60000)throw new Error('La date de survenue est invalide.');
+   validateCost('0',input.currency);
+   if(input.supplierPartyId)unsupported();
+   const safety=safetyFields(input);
+   const report={
+    id:crypto.randomUUID(),siteId:site.id,siteName:site.name,title:input.title.trim(),description:input.description.trim(),
+    kind:input.kind,severity:input.severity,occurredAt:new Date(occurred).toISOString(),reportedBy:s.members[0].id,
+    status:'reported',revision:1,ownerId:null,verifierId:null,correction:input.correction?.trim()||'',rootCause:'',
+    fiveWhys:[],ishikawa:{},causeTree:[],costAmount:'0',currency:input.currency,supplierPartyId:null,supplierName:null,
+    effectiveness:'not_evaluated',effectivenessNote:null,reviewedBy:null,reviewedAt:null,closedAt:null,
+    createdAt:now(),updatedAt:now(),attachmentsSha256:'démo — aucun fichier',...safety,
+   };
+   s.reports.unshift(report);
+   history(s,report.id,null,reportSnapshot(report),'INSERT');
+   result=detail(collection,report);
+  }else if(!id||id==='export'){
    if(method==='POST')unsupported();let scoped=filter(collection,q);
    for(const key of ['status','category','lifecycle','assessmentStatus']){const value=q.get(key==='assessmentStatus'?'assessment':key);if(value&&value!=='all')scoped=scoped.filter(x=>x[kind==='obligations'&&key==='status'?'assessmentStatus':key]===value);}
    if(kind==='risks'&&q.get('likelihood'))scoped=scoped.filter(x=>x.residualLikelihood===Number(q.get('likelihood'))&&x.residualSeverity===Number(q.get('severity')));
@@ -87,10 +137,46 @@ export async function demoApi(path,tenantId,options={}){
    if(kind==='risks'){const base=filter(collection,q).filter(x=>!q.get('status')||x.status===q.get('status'));result={...result,scopeTotal:base.length,overdue:base.filter(x=>x.reviewOverdue).length,matrix:base.map(x=>({likelihood:x.residualLikelihood,severity:x.residualSeverity,count:1}))};}
    if(kind==='obligations')result={...result,unverified:scoped.filter(x=>x.sourceStatus==='unverified').length,overdue:scoped.filter(x=>x.reviewOverdue).length};
   }else if(!item)throw new Error('Exemple de démonstration introuvable.');
-  else if(command==='history')result=s.history[id]||[];
+  else if(kind==='reports'&&command==='history'&&method==='GET'){
+   const events=s.history[id]||[];
+   const cursor=q.get('cursor');
+   const start=cursor?events.findIndex(event=>event.id===cursor)+1:0;
+   if(cursor&&!start)throw new Error('Actualisez l’historique du signalement.');
+   const items=events.slice(start,start+25);
+   result={items,nextCursor:start+items.length<events.length?items.at(-1).id:null};
+  }
+  else if(kind==='reports'&&command==='analysis'&&method==='PATCH'){
+   checkReportRevision(item,input.revision);
+   if(!['reported','in_analysis','action_plan'].includes(item.status))throw new Error('Retournez ou rouvrez le signalement avant de modifier son analyse.');
+   if(input.ownerId===input.verifierId||![input.ownerId,input.verifierId].every(id=>s.members.some(member=>member.id===id)))throw new Error('Désignez un responsable et un vérificateur différents.');
+   validateCost(input.costAmount,input.currency);
+   const causeTree=input.causeTree??item.causeTree??[];
+   if(item.safetyRelated&&item.status==='action_plan'&&!causeTree.length)throw new Error('Complétez l’arbre des causes SST.');
+   const {ownerId,verifierId,correction,rootCause,fiveWhys,ishikawa,costAmount,currency}=input;
+   updateReport(s,item,{ownerId,verifierId,correction,rootCause,fiveWhys,ishikawa,costAmount,currency,causeTree},'Analyse mise à jour');
+   result=detail(collection,item);
+  }
+  else if(kind==='reports'&&command==='decisions'&&method==='POST'){
+   checkReportRevision(item,input.revision);
+   if(item.safetyRelated&&input.command==='plan_actions'&&!item.causeTree?.length)throw new Error('Documentez l’arbre des causes SST avant le plan d’actions.');
+   const note=input.note?.trim()||'';
+   const status=decideReport(item,input.command,s.members[0].id,true,detail(collection,item).actions,note);
+   const reviewed=['close','return_for_action'].includes(input.command);
+   updateReport(s,item,{
+    status,effectiveness:input.command==='close'?'effective':reviewed?'ineffective':'not_evaluated',
+    effectivenessNote:reviewed?note:null,reviewedBy:reviewed?s.members[0].id:null,reviewedAt:reviewed?now():null,
+    closedAt:status==='closed'?now():null,
+   },note||input.command);
+   result=detail(collection,item);
+  }
+  else if(command==='history'&&method==='GET')result=s.history[id]||[];
   else if(command==='actions'){
    const link={reports:'reportId',risks:'riskId',obligations:'obligationId'}[kind];if(!link)unsupported();
-   if(method==='POST'){if(input.revision!==item.revision)throw new Error('Actualisez la fiche.');action({...input,siteId:item.siteId},{[link]:id});item.revision++;result=detail(collection,item);}else{const items=s.actions.filter(x=>x[link]===id);result={...page(items,q),open:items.filter(x=>x.status==='open').length};}
+   if(method==='POST'){if(input.revision!==item.revision)throw new Error('Actualisez la fiche.');if(kind==='reports'&&item.status!=='action_plan')throw new Error('Le signalement doit être au stade du plan d’actions.');
+    action({...input,siteId:item.siteId},{[link]:id});
+    if(kind==='reports')updateReport(s,item,{},'Action corrective ajoutée');
+    else item.revision++;
+    result=detail(collection,item);}else{const items=s.actions.filter(x=>x[link]===id);result={...page(items,q),open:items.filter(x=>x.status==='open').length};}
   }else if(method==='GET')result=detail(collection,item);else unsupported();
  }
  else if(kind==='platform'){
@@ -104,6 +190,6 @@ export async function demoApi(path,tenantId,options={}){
   else if(parts.length===3)result={...s.tenant,sites:s.sites,accountCount:s.accounts.length,eventCount:s.platformEvents.length};else unsupported();
  }
  else unsupported();
- if(method!=='GET')persist(s);
+ if(method!=='GET'){persist(s);memory=s;}
  options.signal?.throwIfAborted();return structuredClone(result);
 }

@@ -189,6 +189,6 @@ L’espace `/admin` est réservé aux opérateurs de plateforme et gère entrepr
 
 ### Essayer sans backend
 
-Ouvrir [`/demo`](https://sentinel-qhse.vercel.app/demo) pour explorer l’interface avec un administrateur et des données fictifs. Actions et commentaires sont conservés uniquement dans le navigateur; la bannière permet de les réinitialiser. Aucun compte réel ni contournement de connexion serveur n’est créé. Voir [les parcours et limites de la démonstration](docs/DEMO.md).
+Ouvrir [`/demo`](https://sentinel-qhse.vercel.app/demo) pour explorer l’interface avec un administrateur et des données fictifs. Les signalements, actions et commentaires sont conservés uniquement dans le navigateur; la bannière permet de les réinitialiser. Aucun compte réel ni contournement de connexion serveur n’est créé. Voir [les parcours et limites de la démonstration](docs/DEMO.md).
 
 La procédure du scan ClamAV et la réconciliation report-only du bucket sont décrites dans [Stockage des fichiers](docs/STOCKAGE_FICHIERS.md). La politique de conservation/purge n’est pas encore définie; aucune purge automatique des copies finales n’est activée.
