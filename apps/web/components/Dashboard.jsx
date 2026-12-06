@@ -39,7 +39,7 @@ const navGroups = [
 const readerNavGroups = [{label:'ESPACE DE TRAVAIL',items:[{label:'Ma journée',icon:LayoutDashboard},{label:'Documents',icon:FileText}]}];
 const managementGroups=[
   {label:'DIAGNOSTIC & PROCESSUS',items:[{label:'Contexte',icon:Users},{label:'Diagnostic HLS',icon:ClipboardCheck},{label:'Processus',icon:Activity}]},
-  {label:'QUALITÉ & ENVIRONNEMENT',items:[{label:'Sécurité alimentaire',icon:ShieldCheck},{label:'Environnement',icon:Globe2},{label:'Satisfaction',icon:Users}]},
+  {label:'QUALITÉ & ENVIRONNEMENT',items:[{label:'Sécurité alimentaire',icon:ShieldCheck},{label:'Environnement',icon:Globe2},{label:'Satisfaction',icon:Users},{label:'Équipements & étalonnages',icon:SlidersHorizontal},{label:'Compétences & formations',icon:BookOpenCheck}]},
   {label:'SANTÉ & SÉCURITÉ',items:[{label:'Risques SST',icon:ShieldAlert},{label:'Santé au travail SST',icon:ShieldCheck},{label:'Entreprises extérieures SST',icon:Users},{label:'Équipements de protection SST',icon:ShieldCheck},{label:'Fiches de sécurité SST',icon:FileCheck2},{label:'Participation SST',icon:Users},{label:'Exercices d’urgence SST',icon:Activity},{label:'Visiteurs & entreprises SST',icon:Users},{label:'Permis de travail SST',icon:ShieldAlert}]},
   {label:'ANTICORRUPTION',items:[{label:'Anticorruption',icon:LockKeyhole},{label:'Cartographie anticorruption',icon:ShieldAlert}]},
 ];

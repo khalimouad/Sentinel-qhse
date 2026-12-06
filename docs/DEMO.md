@@ -16,6 +16,10 @@ Le menu « Mode démo » identifie la démonstration et propose retour QHSE, adm
 - Signalements : déclaration, analyse, plan d’actions, vérification d’efficacité, clôture, réouverture et historique. Pour jouer la vérification, désignez Alex Démo comme vérificateur et une autre personne comme responsable.
 - Documents : création, nouvelle version, vérification, approbation, confirmation de lecture et historique. La personne simulée peut être changée dans la fiche pour jouer chaque décision avec un rôle distinct. Une version publiée du même site peut servir de référence de preuve dans une évaluation de conformité.
 - SST : attribution, contrôle, retour et historique des EPI. Les heures mensuelles peuvent être saisies et corrigées. Les indicateurs calculent les taux lorsque tous les mois de la période sont couverts.
+- Autres registres SST : FDS, exercices, participation, entreprises extérieures, visites et permis de travail. Les décisions et actions liées sont conservées dans le navigateur.
+- Environnement : permis et renouvellements, cotation des aspects, relevés et événements.
+- Équipements et compétences : inventaire, contrôles, formations et évaluations.
+- Processus : création, liens vers les documents et risques, cartographie, objectifs versionnés et mesures. L’import et l’export de la cartographie restent hors simulation.
 - Ajout d’actions aux signalements, risques et obligations.
 - Audit : planification, checklist, création d’une non-conformité à partir d’un écart, puis finalisation du rapport. Choisissez Alex Démo comme responsable d’audit. La qualification de démarrage est simulée. Le rapport figé conserve le lien vers la non-conformité, dont le suivi reste indépendant.
 - Consultation de l’entreprise, des sites et du compte fictifs dans `/demo/admin`.
