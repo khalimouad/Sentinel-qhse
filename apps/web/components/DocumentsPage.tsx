@@ -24,6 +24,7 @@ export default function DocumentsPage({ context,siteName,initialDocumentId,demo=
   const [detail,setDetail] = useState<DocumentDetail | null>(null);
   const [selectedVersion,setSelectedVersion] = useState('');
   const [search,setSearch] = useState('');
+  const [statusFilter,setStatusFilter] = useState('');
   const [error,setError] = useState('');
   const [loading,setLoading] = useState(true);
   const [pending,setPending] = useState(false);
@@ -119,11 +120,24 @@ export default function DocumentsPage({ context,siteName,initialDocumentId,demo=
     {error && <div role="alert" className="document-error">{error}</div>}
     <RecordWorkspace recordId={detail?.document.id}>
       <section className="document-library" aria-label="Bibliothèque documentaire">
+        <div className="pill-filter-bar" role="group" aria-label="Filtrer par état documentaire">
+          {([['', 'Tous'], ['published', 'Publiés'], ['in_review', 'En revue'], ['pending_approval', 'En approbation'], ['draft', 'Brouillons']] as const).map(([val, label]) => (
+            <button
+              key={label}
+              type="button"
+              className={`pill-filter-chip ${(statusFilter || '') === val ? 'is-active' : ''}`}
+              aria-pressed={(statusFilter || '') === val}
+              onClick={() => setStatusFilter(val)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="register-filter-bar">
           <label className="register-search">Rechercher<input type="search" placeholder="Code ou titre du document" value={search} onChange={event => {setSearch(event.target.value);setPage(0);}} /></label>
         </div>
-        {loading ? <p className="register-message" role="status">Chargement des documents…</p> : documents.length ? <ul className="library-records">
-          {documents.map(document => <li key={document.id}><button type="button" className="library-record" data-record-id={document.id} aria-current={detail?.document.id === document.id ? 'true' : undefined} disabled={pending || fileBusy} onClick={() => {if (detail?.document.id !== document.id) void openDocument(document.id);}}>
+        {loading ? <p className="register-message" role="status">Chargement des documents…</p> : documents.filter(doc => !statusFilter || doc.status === statusFilter).length ? <ul className="library-records">
+          {documents.filter(doc => !statusFilter || doc.status === statusFilter).map(document => <li key={document.id}><button type="button" className="library-record" data-record-id={document.id} aria-current={detail?.document.id === document.id ? 'true' : undefined} disabled={pending || fileBusy} onClick={() => {if (detail?.document.id !== document.id) void openDocument(document.id);}}>
             <FileText size={20} aria-hidden="true" />
             <span><small>{document.code}</small><strong>{document.title}</strong><small>{document.siteName}</small></span>
             <span className="record-status">{labels[document.status]}</span>

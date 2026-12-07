@@ -71,6 +71,7 @@ import FoodSafetyProductsPage from './FoodSafetyProductsPage';
 import SettingsPage from './SettingsPage';
 import GlobalSearch from './GlobalSearch';
 import GuidedForm, { WizardPage } from './ui/GuidedForm';
+import ChoiceCards from './ui/ChoiceCards';
 
 const ICON_MAP = {
   dashboard: LayoutDashboard,
@@ -1390,25 +1391,25 @@ export default function App() {
                     autoFocus
                   />
                 </label>
-                <div className="field-pair">
-                  <label className="field-label">
-                    Responsable
-                    <select name="ownerId" required defaultValue={context?.actor.id}>
-                      {context?.members.map((member) => (
-                        <option key={member.id} value={member.id}>
-                          {member.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field-label">
-                    Priorité
-                    <select name="priority" defaultValue="normal">
-                      <option value="normal">Normale</option>
-                      <option value="high">Haute</option>
-                    </select>
-                  </label>
-                </div>
+                <label className="field-label">
+                  Responsable
+                  <select name="ownerId" required defaultValue={context?.actor.id}>
+                    {context?.members.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <ChoiceCards
+                  name="priority"
+                  label="Priorité"
+                  defaultValue="normal"
+                  options={[
+                    { value: 'normal', label: 'Priorité normale', description: 'Suivi planifié dans le plan d’actions.' },
+                    { value: 'high', label: 'Haute priorité', description: 'À traiter en tête de liste sur le site.' },
+                  ]}
+                />
                 <label className="field-label">
                   Site
                   <select

@@ -10,6 +10,7 @@ import AttachmentsPanel from './AttachmentsPanel';
 import ActionDiscussion from './ActionDiscussion';
 import ActionEffectiveness from './ActionEffectiveness';
 import GuidedForm, { WizardPage } from './ui/GuidedForm';
+import ChoiceCards from './ui/ChoiceCards';
 import { downloadRegisterCsv } from '../lib/register-csv.mjs';
 import { downloadReportHistoryCsv } from '../lib/report-history-csv.mjs';
 import {formatUtcDateTime,formatUtcDateTimePrecise} from '../lib/date-format';
@@ -256,7 +257,34 @@ export default function ReportsPage({ context,siteName,onActionsChanged,initialR
         <WizardPage title="Identification" description="Classez l’événement et indiquez où et quand il s’est produit.">
           <div className="section-kicker">AMÉLIORATION CONTINUE</div>
           <label className="field-label">Intitulé<input name="title" required maxLength={300} placeholder="Résumez l’événement en quelques mots" autoFocus/></label>
-          <div className="field-pair"><label className="field-label">Nature<select name="kind" value={reportKind} onChange={event=>{const next=event.target.value as ReportKind;setReportKind(next);if(!['incident','near_miss'].includes(next))setSafetyRelated(false);}}>{Object.entries(kinds).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><label className="field-label">Gravité<select name="severity" defaultValue="medium">{Object.entries(severities).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label></div>
+          <ChoiceCards
+            name="kind"
+            label="Nature de l’événement"
+            value={reportKind}
+            onChange={(next) => {
+              const kind = next as ReportKind;
+              setReportKind(kind);
+              if (!['incident', 'near_miss'].includes(kind)) setSafetyRelated(false);
+            }}
+            options={[
+              { value: 'incident', label: 'Incident', description: 'Fuite, casse, accident ou anomalie terrain.' },
+              { value: 'near_miss', label: 'Presque-accident', description: 'Situation dangereuse évitée sans blessé.' },
+              { value: 'nonconformity', label: 'Non-conformité', description: 'Écart produit, lot ou procédure.' },
+              { value: 'complaint', label: 'Réclamation', description: 'Insatisfaction client ou fournisseur.' },
+            ]}
+          />
+          <ChoiceCards
+            name="severity"
+            label="Gravité constatée"
+            defaultValue="medium"
+            columns={4}
+            options={[
+              { value: 'low', label: 'Faible', description: 'Impact mineur' },
+              { value: 'medium', label: 'Moyenne', description: 'À corriger' },
+              { value: 'high', label: 'Élevée', description: 'Impact fort' },
+              { value: 'critical', label: 'Critique', description: 'Urgence' },
+            ]}
+          />
           <label className="field-label">Site<select name="siteId" required value={reportSiteId} onChange={event=>{setReportSiteId(event.target.value);setSupplierSearch('');}}>{context.sites.map(site=><option key={site.id} value={site.id}>{site.name}</option>)}</select></label>
           {reportKind==='complaint'&&context.canWrite&&<><label className="field-label">Rechercher un fournisseur par nom<input value={supplierSearch} maxLength={200} onChange={event=>setSupplierSearch(event.target.value)}/></label><label className="field-label">Fournisseur lié (facultatif)<select name="supplierPartyId" defaultValue=""><option value="">Aucun fournisseur associé</option>{suppliers.map(supplier=><option key={supplier.id} value={supplier.id}>{supplier.title}</option>)}</select><small>Le fournisseur doit être enregistré sur le site choisi.</small></label></>}
           <label className="field-label">Date et heure de survenue<input type="datetime-local" name="occurredAt" required/></label>
@@ -272,7 +300,16 @@ export default function ReportsPage({ context,siteName,onActionsChanged,initialR
       </>:<WizardPage title="Action corrective" description="Attribuez l’action et son échéance.">
         <label className="field-label">Intitulé<input name="title" required maxLength={500} defaultValue={report?`Action corrective · ${report.title.slice(0,460)}`:undefined}/></label>
         <label className="field-label">Responsable<select name="ownerId" required defaultValue={report?.ownerId||''}>{eligible.map(member=><option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
-        <div className="field-pair"><label className="field-label">Priorité<select name="priority"><option value="normal">Normale</option><option value="high">Haute</option></select></label><label className="field-label">Échéance<input name="dueDate" type="date"/></label></div>
+        <ChoiceCards
+          name="priority"
+          label="Priorité"
+          defaultValue="normal"
+          options={[
+            { value: 'normal', label: 'Normale', description: 'Suivi courant du plan d’actions.' },
+            { value: 'high', label: 'Haute', description: 'Traitement prioritaire.' },
+          ]}
+        />
+        <label className="field-label">Échéance<input name="dueDate" type="date"/></label>
       </WizardPage>}
     </GuidedForm></div>}
     {decisionCommand&&<div className="modal-backdrop"><form className="modal document-form" role="dialog" aria-modal="true" aria-labelledby="decision-note-title" onKeyDown={event=>{if(event.key==='Escape'&&!pending&&!fileBusy){event.preventDefault();closeDecisionNote();}}} onSubmit={submitDecisionNote}><button type="button" className="modal-close" disabled={pending||fileBusy} aria-label="Fermer" onClick={closeDecisionNote}><X size={18}/></button><div className="section-kicker">DÉCISION DE TRAITEMENT</div><h2 id="decision-note-title">{decisionCommand==='close'?'Confirmer l’efficacité':decisionCommand==='return_for_action'?'Renvoyer au plan d’actions':'Rouvrir le signalement'}</h2><p>{decisionCommand==='close'?'Consignez les preuves et résultats qui démontrent l’efficacité des actions.':decisionCommand==='return_for_action'?'Expliquez pourquoi les actions ne sont pas efficaces.':'Indiquez le motif de réouverture.'}</p>{error&&<p className="document-error" role="alert">{error}</p>}<label className="field-label">{decisionCommand==='close'?'Preuves et résultats':decisionCommand==='return_for_action'?'Motif du renvoi':'Motif de réouverture'}<textarea autoFocus value={decisionNote} onChange={event=>setDecisionNote(event.target.value)} maxLength={4000} required rows={5} aria-describedby="decision-note-help"/></label><div className="suggestion-ignore-footer"><small id="decision-note-help">{decisionNote.trim().length}/4 000 caractères · Ce motif sera conservé dans l’historique.</small><div className="modal-actions"><button className="button" type="button" disabled={pending||fileBusy} onClick={closeDecisionNote}>Annuler</button><button className="button button-primary" disabled={pending||fileBusy||!decisionNote.trim()}>{pending?'Enregistrement…':'Enregistrer la décision'}</button></div></div></form></div>}

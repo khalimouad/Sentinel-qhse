@@ -14,6 +14,7 @@ import AttachmentsPanel from './AttachmentsPanel';
 import AuditReportDistribution from './AuditReportDistribution';
 import ActionDiscussion from './ActionDiscussion';
 import GuidedForm, { WizardPage } from './ui/GuidedForm';
+import ChoiceCards from './ui/ChoiceCards';
 import { api } from '../lib/use-workspace';
 const states={planned:'Planifié',in_progress:'En cours',completed:'Rapport finalisé',cancelled:'Annulé'};
 const reportStates={reported:'Déclarée',in_analysis:'En analyse',action_plan:'Plan d’actions',effectiveness_review:'Vérification d’efficacité',closed:'Clôturée'};
@@ -169,7 +170,19 @@ export default function AuditsPage({context,siteName,onOpenReport,initialAuditId
                   <div className="audit-question-heading"><b>Point {index+1}</b>{audit.status==='planned'&&<button className="button button-outline" type="button" onClick={()=>setChecklist(items=>items.filter(row=>row.id!==item.id))}>Retirer</button>}</div>
                   <label className="field-label">Clause<input className="field-input" required maxLength={100} value={item.clause} readOnly={audit.status!=='planned'} onChange={e=>updateItem(item.id,{clause:e.target.value})}/></label>
                   <label className="field-label">Question<textarea rows={2} required maxLength={500} value={item.question} readOnly={audit.status!=='planned'} onChange={e=>updateItem(item.id,{question:e.target.value})}/></label>
-                  {audit.status!=='planned'&&<><label className="field-label">Résultat<select className="field-input" value={item.result} disabled={!!finding||!editable||busy} onChange={e=>updateItem(item.id,{result:e.target.value as AuditChecklistItem['result']})}><option value="pending">À évaluer</option><option value="conform">Conforme</option><option value="nonconform">Non conforme</option><option value="not_applicable">Non applicable</option></select></label><label className="field-label">Preuve observée / justification<textarea rows={3} maxLength={1000} value={item.evidence} onChange={e=>updateItem(item.id,{evidence:e.target.value})}/></label></>}
+                  {audit.status!=='planned'&&<><ChoiceCards
+                    label="Résultat du contrôle"
+                    value={item.result}
+                    disabled={!!finding||!editable||busy}
+                    columns={4}
+                    onChange={(next)=>updateItem(item.id,{result:next as AuditChecklistItem['result']})}
+                    options={[
+                      {value:'pending',label:'À évaluer'},
+                      {value:'conform',label:'Conforme'},
+                      {value:'nonconform',label:'Non conforme'},
+                      {value:'not_applicable',label:'N/A'},
+                    ]}
+                  /><label className="field-label">Preuve observée / justification<textarea rows={3} maxLength={1000} value={item.evidence} onChange={e=>updateItem(item.id,{evidence:e.target.value})}/></label></>}
                 </div>;
               })}
               {audit.status==='planned'&&<button type="button" className="button button-outline" disabled={checklist.length>=30} onClick={()=>setChecklist(items=>[...items,{id:crypto.randomUUID(),clause:'',question:'',result:'pending',evidence:''}])}><Plus size={13}/>Question ({checklist.length}/30)</button>}

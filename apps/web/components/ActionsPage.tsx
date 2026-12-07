@@ -79,6 +79,19 @@ export default function ActionsPage({context, siteName, revision, onCreate, onCh
     </header>
     {error && <p className="document-error" role="alert">{error} <button type="button" onClick={() => void load()}>Réessayer</button></p>}
     <section className="task-register" hidden={Boolean(selected)} aria-label="Plan d’actions">
+      <div className="pill-filter-bar" role="group" aria-label="Filtrer par statut">
+        {([['', 'Toutes'], ['open', 'En cours'], ['closed', 'Terminées']] as const).map(([val, label]) => (
+          <button
+            key={label}
+            type="button"
+            className={`pill-filter-chip ${status === val ? 'is-active' : ''}`}
+            aria-pressed={status === val}
+            onClick={() => { setStatus(val); setPage(0); }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="register-filter-bar">
         <label className="register-search">Rechercher<input type="search" maxLength={200} placeholder="Action, origine, clause…" value={search} onChange={event => {setSearch(event.target.value);setPage(0);}} /></label>
         <label className="register-filter">Statut<select value={status} onChange={event => {setStatus(event.target.value);setPage(0);}}>
