@@ -1,5 +1,6 @@
 // Browser-only fixtures. Never imported by API, authentication or database code.
 import { demoFoodSafety } from './demo-food-safety.mjs';
+import { demoContextAnalysis, demoHlsDiagnostics, demoSafetyHealth, demoSatisfaction } from './demo-missing-modules.mjs';
 import { demoProcesses } from './demo-processes.mjs';
 import { demoRegister, isDemoRegister } from './demo-registers.mjs';
 import { demoPpe, demoSafetyMetrics } from './demo-safety.mjs';
@@ -359,6 +360,10 @@ Preuve : ${row.evidence}`});
   else if(parts.length===3)result={...s.tenant,sites:s.sites,accountCount:s.accounts.length,eventCount:s.platformEvents.length};else unsupported();
  }
  else if(kind==='food-safety')result=demoFoodSafety(s,url.pathname.slice(1),method,input,q);
+ else if(kind==='safety-health')result=demoSafetyHealth(s,url.pathname.slice(1),method,input,q);
+ else if(kind==='context-analysis')result=demoContextAnalysis(s,url.pathname.slice(1),method,input,q);
+ else if(kind==='hls-diagnostics')result=demoHlsDiagnostics(s,url.pathname.slice(1),method,input,q);
+ else if(kind==='satisfaction')result=demoSatisfaction(s,url.pathname.slice(1),method,input,q);
  else unsupported();
  if(method!=='GET'){persist(s);memory=s;}
  options.signal?.throwIfAborted();return structuredClone(result);

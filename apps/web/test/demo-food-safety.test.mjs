@@ -16,6 +16,10 @@ test('food safety demo lists and creates products under the demo actor', async (
   await assert.rejects(request('food-safety/products/inconnu'), /introuvable/);
 });
 
-test('food safety demo rejects unsupported assurance writes', async () => {
-  await assert.rejects(request('food-safety/assurance/lab-plans', 'POST', { siteId }), /pas simulée/);
+test('food safety demo saves a laboratory plan and rejects unknown writes', async () => {
+  const plan = await request('food-safety/assurance/lab-plans', 'POST', { siteId, testName: 'Analyse fictive' });
+  assert.equal(plan.testName, 'Analyse fictive');
+  const plans = await request(`food-safety/assurance/lab-plans?siteId=${siteId}`);
+  assert.ok(plans.items.some(item => item.id === plan.id));
+  await assert.rejects(request('food-safety/assurance/unknown', 'POST', { siteId }), /pas simulée/);
 });

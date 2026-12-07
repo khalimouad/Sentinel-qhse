@@ -287,14 +287,15 @@ function initFoodSafety(s) {
 
 export function demoFoodSafety(s, pathname, method, input, q) {
   const fs = initFoodSafety(s);
-  const actor = s.members[0];
   const parts = pathname.split('/');
   const sub = parts[1];
-  const allowedWrite = (method === 'POST' && ((['products', 'team', 'hazards', 'lots', 'recalls'].includes(sub) && !parts[2]) || (sub === 'hazards' && parts[2] && ['monitoring', 'decision'].includes(parts[3]) && !parts[4]) || (sub === 'assurance' && parts[2] === 'checks' && !parts[3]))) || (method === 'PATCH' && sub === 'team' && parts[2] && !parts[3]);
+  const assuranceWrite = sub === 'assurance' && ((['checks', 'lab-plans', 'prerequisite-programs', 'prerequisite-records'].includes(parts[2]) && !parts[3]) || (['lab-plans', 'prerequisite-programs'].includes(parts[2]) && parts[3] && parts[4] === 'retire' && !parts[5]) || (parts[2] === 'lab-plans' && parts[3] && parts[4] === 'results' && !parts[5]));
+  const allowedWrite = (method === 'POST' && ((['products', 'team', 'hazards', 'lots', 'recalls'].includes(sub) && !parts[2]) || (sub === 'hazards' && parts[2] && ['monitoring', 'decision'].includes(parts[3]) && !parts[4]) || assuranceWrite)) || (method === 'PATCH' && sub === 'team' && parts[2] && !parts[3]);
   if (method !== 'GET' && !allowedWrite) throw new Error('Cette opération de sécurité alimentaire n’est pas simulée dans la démonstration.');
   const siteId = q.get('siteId') || input?.siteId || s.sites[0]?.id;
   const search = (q.get('search') || '').trim().toLowerCase();
   const siteName = (id) => s.sites.find((x) => x.id === id)?.name || s.sites[0]?.name || 'Site';
+  const actor = s.actor || s.members[0] || { id: 'demo-user', name: 'Alex Démo' };
   const memberName = (id) => s.members.find((x) => x.id === id)?.name || actor.name;
   const now = new Date().toISOString();
   const limit = Number(q.get('limit') || 25);
@@ -542,11 +543,25 @@ export function demoFoodSafety(s, pathname, method, input, q) {
   if (sub === 'assurance') {
     const kind = parts[2];
     if (!kind) {
+      const filterSearch = (list, keys) =>
+        list.filter(
+          (row) =>
+            (!siteId || !row.siteId || row.siteId === siteId) &&
+            (!search || keys.some((k) => String(row[k] || '').toLowerCase().includes(search))),
+        );
+      const plans = filterSearch(fs.labPlans, ['testName', 'productName', 'analyte', 'method']);
+      const programs = filterSearch(fs.prpPrograms, ['title', 'procedure', 'programType']);
+      const checks = filterSearch(fs.checks, ['hazardCode', 'method', 'note']);
+      const records = filterSearch(fs.prpRecords, ['programTitle', 'note', 'correctiveAction']);
       return {
-        checks: fs.checks,
-        labPlans: fs.labPlans,
-        prerequisitePrograms: fs.prpPrograms,
-        prerequisiteRecords: fs.prpRecords,
+        plans: plans.slice(offset, offset + limit),
+        plansTotal: plans.length,
+        programs: programs.slice(offset, offset + limit),
+        programsTotal: programs.length,
+        checks: checks.slice(offset, offset + limit),
+        checksTotal: checks.length,
+        prerequisiteRecords: records.slice(offset, offset + limit),
+        prerequisiteRecordsTotal: records.length,
       };
     }
     if (kind === 'checks') {
@@ -560,7 +575,7 @@ export function demoFoodSafety(s, pathname, method, input, q) {
           checkType: input.checkType || 'verification',
           method: String(input.method || ''),
           result: input.result || 'effective',
-          checkedOn: String(input.checkedOn || now.slice(0, 10)),
+          checkedOn: String(input.checkedOn || now),
           note: String(input.note || ''),
           evidenceReference: String(input.evidenceReference || ''),
           checkedBy: actor.id,
@@ -572,14 +587,156 @@ export function demoFoodSafety(s, pathname, method, input, q) {
       }
       return { items: fs.checks, total: fs.checks.length };
     }
-    if (method !== 'GET') throw new Error('Cette opération de sécurité alimentaire n’est pas simulée dans la démonstration.');
-    if (kind === 'lab-plans' && parts[3] && parts[4] === 'results') {
-      const list = fs.labResults[parts[3]] || [];
-      return { items: list, total: list.length, limit, offset };
+    if (kind === 'lab-plans') {
+      if (parts[3] && parts[4] === 'retire' && method === 'POST') {
+        const plan = fs.labPlans.find((p) => p.id === parts[3]);
+        if (!plan) throw new Error('Plan de laboratoire introuvable.');
+        plan.active = false;
+        return plan;
+      }
+      if (parts[3] && parts[4] === 'results') {
+        const list = (fs.labResults[parts[3]] ||= []);
+        if (method === 'POST') {
+          const plan = fs.labPlans.find((p) => p.id === parts[3]);
+          const lot = fs.lots.find((l) => l.id === input.lotId);
+          const rec = {
+            id: `fs-lres-${Date.now()}`,
+            planId: parts[3],
+            sampleReference: String(input.sampleReference || 'ECH-DEMO'),
+            lotId: lot?.id || null,
+            lotCode: lot?.lotCode || null,
+            sampledAt: String(input.sampledAt || now),
+            testedAt: String(input.testedAt || now),
+            resultValue: input.resultValue != null ? Number(input.resultValue) : null,
+            resultText: input.resultText ? String(input.resultText) : null,
+            verdict: input.verdict || 'conform',
+            deviationNote: String(input.deviationNote || ''),
+            correctiveAction: String(input.correctiveAction || ''),
+            nextDueOn: input.nextDueOn || null,
+            evidenceReference: String(input.evidenceReference || ''),
+            performedBy: actor.id,
+            performedByName: actor.name,
+            recordedAt: now,
+          };
+          list.unshift(rec);
+          if (plan) {
+            plan.resultCount = list.length;
+            plan.nonconformCount = list.filter((r) => r.verdict === 'nonconform').length;
+            plan.latestTestedAt = rec.testedAt;
+            if (rec.nextDueOn) plan.nextDueOn = rec.nextDueOn;
+          }
+          return rec;
+        }
+        return { items: list.slice(offset, offset + limit), total: list.length, limit, offset };
+      }
+      if (parts[3] && method === 'GET') {
+        return fs.labPlans.find((p) => p.id === parts[3]) || fs.labPlans[0];
+      }
+      if (method === 'POST') {
+        const prod = fs.products.find((p) => p.id === input.productId) || fs.products[0];
+        const haz = fs.hazards.find((h) => h.id === input.hazardId);
+        const lot = fs.lots.find((l) => l.id === input.lotId);
+        const plan = {
+          id: `fs-lab-${Date.now()}`,
+          siteId,
+          productId: prod?.id || 'fs-prod-1',
+          productCode: prod?.code || 'PRD-01',
+          productName: prod?.name || 'Produit',
+          hazardId: haz?.id || null,
+          hazardCode: haz?.code || null,
+          lotId: lot?.id || null,
+          lotCode: lot?.lotCode || null,
+          testName: String(input.testName || 'Analyse laboratoire'),
+          method: String(input.method || ''),
+          analyte: String(input.analyte || ''),
+          frequency: String(input.frequency || 'Mensuel'),
+          unit: String(input.unit || ''),
+          minimumValue: input.minimumValue != null ? Number(input.minimumValue) : null,
+          maximumValue: input.maximumValue != null ? Number(input.maximumValue) : null,
+          ownerId: String(input.ownerId || actor.id),
+          ownerName: memberName(input.ownerId || actor.id),
+          active: true,
+          createdAt: now,
+          resultCount: 0,
+          nonconformCount: 0,
+          averageValue: null,
+          latestTestedAt: null,
+          nextDueOn: null,
+        };
+        fs.labPlans.unshift(plan);
+        return plan;
+      }
+      return { items: fs.labPlans, total: fs.labPlans.length };
     }
-    if (kind === 'lab-plans') return { items: fs.labPlans, total: fs.labPlans.length };
-    if (kind === 'prerequisite-programs') return { items: fs.prpPrograms, total: fs.prpPrograms.length };
-    if (kind === 'prerequisite-records') return { items: fs.prpRecords, total: fs.prpRecords.length };
+    if (kind === 'lab-results' && parts[3]) {
+      for (const list of Object.values(fs.labResults)) {
+        const found = list.find((r) => r.id === parts[3]);
+        if (found) return found;
+      }
+      return Object.values(fs.labResults)[0]?.[0] || null;
+    }
+    if (kind === 'prerequisite-programs') {
+      if (parts[3] && parts[4] === 'retire' && method === 'POST') {
+        const prp = fs.prpPrograms.find((p) => p.id === parts[3]);
+        if (!prp) throw new Error('Programme prérequis introuvable.');
+        prp.active = false;
+        return prp;
+      }
+      if (method === 'POST') {
+        const prp = {
+          id: `fs-prp-${Date.now()}`,
+          siteId,
+          programType: input.programType || 'cleaning',
+          title: String(input.title || 'Programme prérequis'),
+          procedure: String(input.procedure || ''),
+          frequency: String(input.frequency || 'Hebdomadaire'),
+          ownerId: String(input.ownerId || actor.id),
+          ownerName: memberName(input.ownerId || actor.id),
+          active: true,
+          createdAt: now,
+          recordCount: 0,
+          nonconformCount: 0,
+          latestPerformedAt: null,
+          nextDueOn: null,
+        };
+        fs.prpPrograms.unshift(prp);
+        return prp;
+      }
+      return { items: fs.prpPrograms, total: fs.prpPrograms.length };
+    }
+    if (kind === 'prerequisite-records') {
+      if (parts[3] && method === 'GET') {
+        return fs.prpRecords.find((r) => r.id === parts[3]) || fs.prpRecords[0];
+      }
+      if (method === 'POST') {
+        const prp = fs.prpPrograms.find((p) => p.id === input.programId);
+        const rec = {
+          id: `fs-prec-${Date.now()}`,
+          siteId: prp?.siteId || siteId,
+          programId: prp?.id || String(input.programId || ''),
+          programTitle: prp?.title || 'Programme prérequis',
+          programType: prp?.programType || 'other',
+          performedAt: String(input.performedAt || now),
+          outcome: input.outcome || 'conform',
+          note: String(input.note || ''),
+          correctiveAction: String(input.correctiveAction || ''),
+          nextDueOn: input.nextDueOn || null,
+          evidenceReference: String(input.evidenceReference || ''),
+          performedBy: actor.id,
+          performedByName: actor.name,
+          recordedAt: now,
+        };
+        fs.prpRecords.unshift(rec);
+        if (prp) {
+          prp.recordCount += 1;
+          if (rec.outcome === 'nonconform') prp.nonconformCount += 1;
+          prp.latestPerformedAt = rec.performedAt;
+          if (rec.nextDueOn) prp.nextDueOn = rec.nextDueOn;
+        }
+        return rec;
+      }
+      return { items: fs.prpRecords, total: fs.prpRecords.length };
+    }
   }
 
   throw new Error('Cette opération de sécurité alimentaire n’est pas simulée dans la démonstration.');
