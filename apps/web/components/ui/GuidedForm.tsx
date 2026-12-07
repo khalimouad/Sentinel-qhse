@@ -46,7 +46,7 @@ export default function GuidedForm({ title, description, children, onSubmit, cla
     if (!form || form.getAttribute('role') !== 'dialog') return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusable = () => [...form.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex]:not([tabindex="-1"])')].filter(element => element.getClientRects().length && !element.closest('[hidden]'));
-    const frame = requestAnimationFrame(() => (focusable().find(element => element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) || focusable()[0])?.focus());
+    const frame = requestAnimationFrame(() => form.focus({ preventScroll: true }));
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && onCancelRef.current && !busyRef.current) { event.preventDefault(); onCancelRef.current(); return; }
       if (event.key !== 'Tab') return;
@@ -109,6 +109,7 @@ export default function GuidedForm({ title, description, children, onSubmit, cla
   return (
     <form
       ref={formRef}
+      tabIndex={-1}
       noValidate
       role={className.includes('document-form') || className.includes('action-modal') ? 'dialog' : undefined}
       aria-modal={className.includes('document-form') || className.includes('action-modal') ? true : undefined}

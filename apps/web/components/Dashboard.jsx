@@ -955,68 +955,25 @@ export default function App() {
               }}
             />
           ) : page === 'Sécurité alimentaire' ? (
-            demoMode ? (
-              <div className="module-page">
-                <header className="module-header">
-                  <div>
-                    <h1>Sécurité alimentaire · ISO 22000</h1>
-                    <p>Plan HACCP, maîtrise des dangers, traçabilité des lots et analyses.</p>
-                  </div>
-                  <span className="availability-badge availability-out-of-scope">
-                    <span className="availability-dot" aria-hidden="true" />
-                    Hors périmètre démo
-                  </span>
-                </header>
-                <section className="panel demo-notice-card">
-                  <div className="demo-notice-icon">
-                    <ShieldCheck size={24} />
-                  </div>
-                  <h2>Module ISO 22000 disponible uniquement en environnement connecté</h2>
-                  <p>
-                    Les registres HACCP (produits, dangers, CCP/PRPo, surveillance, lots et
-                    analyses laboratoire) ne contiennent pas de jeu de données fictif en mode
-                    démonstration. Connectez-vous à un espace Sentinel QHSE actif pour configurer
-                    votre système de management de la sécurité des denrées alimentaires.
-                  </p>
-                  <div className="document-commands">
-                    <button
-                      type="button"
-                      className="button button-primary"
-                      onClick={() => handleNav('Environnement')}
-                    >
-                      Consulter l’Environnement
-                    </button>
-                    <button
-                      type="button"
-                      className="button button-outline"
-                      onClick={() => handleNav('Vue d’ensemble')}
-                    >
-                      Retour à la vue d’ensemble
-                    </button>
-                  </div>
-                </section>
-              </div>
-            ) : (
-              <FoodSafetyProductsPage
-                key={`${context.tenant.id}.${activeSite}`}
-                context={context}
-                siteName={activeSite}
-                initialProductId={foodSafetyProductToOpen}
-                initialHazardId={foodSafetyHazardToOpen}
-                onInitialProductOpened={() => setFoodSafetyProductToOpen(undefined)}
-                onInitialHazardOpened={() => setFoodSafetyHazardToOpen(undefined)}
-                initialLabPlanId={foodSafetyPlanToOpen}
-                initialLabResultId={foodSafetyLabResultToOpen}
-                initialPrerequisiteRecordId={foodSafetyPrerequisiteRecordToOpen}
-                onInitialLabOpened={() => {
-                  setFoodSafetyPlanToOpen(undefined);
-                  setFoodSafetyLabResultToOpen(undefined);
-                }}
-                onInitialPrerequisiteOpened={() =>
-                  setFoodSafetyPrerequisiteRecordToOpen(undefined)
-                }
-              />
-            )
+            <FoodSafetyProductsPage
+              key={`${context.tenant.id}.${activeSite}`}
+              context={context}
+              siteName={activeSite}
+              initialProductId={foodSafetyProductToOpen}
+              initialHazardId={foodSafetyHazardToOpen}
+              onInitialProductOpened={() => setFoodSafetyProductToOpen(undefined)}
+              onInitialHazardOpened={() => setFoodSafetyHazardToOpen(undefined)}
+              initialLabPlanId={foodSafetyPlanToOpen}
+              initialLabResultId={foodSafetyLabResultToOpen}
+              initialPrerequisiteRecordId={foodSafetyPrerequisiteRecordToOpen}
+              onInitialLabOpened={() => {
+                setFoodSafetyPlanToOpen(undefined);
+                setFoodSafetyLabResultToOpen(undefined);
+              }}
+              onInitialPrerequisiteOpened={() =>
+                setFoodSafetyPrerequisiteRecordToOpen(undefined)
+              }
+            />
           ) : page === 'Environnement' ? (
             <EnvironmentalPermitsPage
               key={`${context.tenant.id}.${activeSite}.${permitToOpen || 'list'}`}
@@ -1262,6 +1219,7 @@ export default function App() {
               pending={workspace.pending}
               darkMode={darkMode}
               onToggleDarkMode={toggleDarkMode}
+              onNavigate={handleNav}
               onSelectSite={setActiveSite}
               onSwitchTenant={(tenantId) => {
                 workspace.switchTenant(tenantId);
@@ -1388,7 +1346,6 @@ export default function App() {
                     required
                     defaultValue={actionDraft?.title || ''}
                     placeholder="Ex. Mettre à jour la procédure de contrôle"
-                    autoFocus
                   />
                 </label>
                 <label className="field-label">

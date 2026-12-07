@@ -222,7 +222,7 @@ function AuditForm({context,siteName,busy,error,onSave,onCancel,initialAudit}:{c
   const initial=context.sites.find(site=>site.name===siteName)||context.sites[0];
   const [siteId,setSiteId]=useState(initialAudit?.siteId||initial?.id||'');
   const eligible=context.documentReviewers[siteId]||[];
-  return <GuidedForm className="panel audit-plan-form" title={initialAudit?'Modifier la planification':'Nouvelle mission d’audit'} description="Définissez le périmètre, le calendrier et les personnes responsables." busy={busy} error={error} onCancel={onCancel} submitLabel={initialAudit?'Enregistrer les modifications':'Enregistrer le programme'} onSubmit={event=>{event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget).entries()) as Record<string,string>;void onSave(data);}}>
+  return <div className="modal-backdrop" onClick={()=>{if(!busy)onCancel();}}><div onClick={e=>e.stopPropagation()}><GuidedForm className="modal document-form" title={initialAudit?'Modifier la planification':'Nouvelle mission d’audit'} description="Définissez le périmètre, le calendrier et les personnes responsables." busy={busy} error={error} onCancel={onCancel} submitLabel={initialAudit?'Enregistrer les modifications':'Enregistrer le programme'} onSubmit={event=>{event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget).entries()) as Record<string,string>;void onSave(data);}}>
     <WizardPage title="Périmètre et calendrier" description="Décrivez la mission d’audit et planifiez ses dates.">
       <fieldset disabled={busy}>
         <label className="field-label">Titre<input name="title" defaultValue={initialAudit?.title} className="field-input" required maxLength={300}/></label>
@@ -239,7 +239,7 @@ function AuditForm({context,siteName,busy,error,onSave,onCancel,initialAudit}:{c
         <p className="attachments-hint">Les deux responsables doivent être différents et habilités sur ce site. Les dates, participants et objectifs peuvent être modifiés avec un motif avant le démarrage. La checklist est conservée; vérifiez son adéquation au nouveau périmètre.</p>
       </fieldset>
     </WizardPage>
-  </GuidedForm>;
+  </GuidedForm></div></div>;
 }
 
 function planChanges(event:ReportEvent):string[] {

@@ -223,7 +223,6 @@ export const NAV_HUBS: NavHub[] = [
         label: 'Sécurité alimentaire',
         slug: 'securite-alimentaire',
         icon: 'foodSafety',
-        outOfScopeInDemo: true,
       },
     ],
   },

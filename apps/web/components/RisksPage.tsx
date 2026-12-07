@@ -143,7 +143,7 @@ function RiskForm({context,siteName,defaultCategory,risk,busy,error,onSave,onCan
   const people=context.documentReviewers[siteId]||[];
   const [selectedCategory,setSelectedCategory]=useState(risk?.category||defaultCategory||'quality');
   const scores=[['inherentLikelihood','Probabilité initiale',risk?.inherentLikelihood],['inherentSeverity','Gravité initiale',risk?.inherentSeverity],['residualLikelihood','Probabilité résiduelle',risk?.residualLikelihood],['residualSeverity','Gravité résiduelle',risk?.residualSeverity]] as const;
-  return <GuidedForm className="panel audit-plan-form" title={risk?'Réévaluer le risque':'Première évaluation du risque'} description="Décrivez le risque, documentez les cotations et confirmez les mesures de maîtrise." busy={busy} error={error} onCancel={onCancel} submitLabel={risk?'Enregistrer la réévaluation':'Enregistrer le risque'} onSubmit={event=>{
+  return <div className="modal-backdrop" onClick={()=>{if(!busy)onCancel();}}><div onClick={e=>e.stopPropagation()}><GuidedForm className="modal document-form" title={risk?'Réévaluer le risque':'Première évaluation du risque'} description="Décrivez le risque, documentez les cotations et confirmez les mesures de maîtrise." busy={busy} error={error} onCancel={onCancel} submitLabel={risk?'Enregistrer la réévaluation':'Enregistrer le risque'} onSubmit={event=>{
     event.preventDefault();const values:Record<string,unknown>=Object.fromEntries(new FormData(event.currentTarget).entries());for(const [key] of scores)values[key]=Number(values[key]);void onSave(values);
   }}>
     <WizardPage title="Description et contexte" description="Identifiez la situation, sa catégorie et son périmètre.">
@@ -174,5 +174,5 @@ function RiskForm({context,siteName,defaultCategory,risk,busy,error,onSave,onCan
         <p className="attachments-hint">Échelles initiales fixes de 1 à 5. La cotation résiduelle est une évaluation humaine justifiée, pas une réduction calculée automatiquement.</p>
       </fieldset>
     </WizardPage>
-  </GuidedForm>;
+  </GuidedForm></div></div>;
 }
