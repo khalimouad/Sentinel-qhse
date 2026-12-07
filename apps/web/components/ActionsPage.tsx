@@ -11,7 +11,7 @@ import { actionsCsv } from '../lib/actions-csv.mjs';
 const PAGE_SIZE = 25;
 const message = (error: unknown) => error instanceof Error ? error.message : 'L’opération a échoué.';
 type DueDiligenceSource={checkCode:string;outcome:string;sourceReference:string;note:string;checkedAt:string;performedByName:string;assessmentTitle:string;partyTitle:string;siteId:string};
-export default function ActionsPage({context, siteName, revision, onCreate, onChanged,onOpenReport,onOpenRisk,onOpenHlsDiagnostic,initialSearch=''}: {context: WorkspaceContext; siteName: string; revision: number; onCreate: () => void; onChanged: () => Promise<void>;onOpenReport?:(id:string)=>void;onOpenRisk?:(id:string)=>void;onOpenHlsDiagnostic?:(diagnosticId:string,clauseId:string,siteId:string)=>void;initialSearch?:string}) {
+export default function ActionsPage({context, siteName, revision, onCreate, onChanged,onOpenReport,onOpenRisk,onOpenObligation,onOpenHlsDiagnostic,initialSearch=''}: {context: WorkspaceContext; siteName: string; revision: number; onCreate: () => void; onChanged: () => Promise<void>;onOpenReport?:(id:string)=>void;onOpenRisk?:(id:string)=>void;onOpenObligation?:(id:string)=>void;onOpenHlsDiagnostic?:(diagnosticId:string,clauseId:string,siteId:string)=>void;initialSearch?:string}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedTrigger = useRef<HTMLButtonElement | null>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
@@ -111,11 +111,15 @@ export default function ActionsPage({context, siteName, revision, onCreate, onCh
         <div><dt>Échéance</dt><dd>{selected.dueDate || 'Sans échéance'}</dd></div>
         <div><dt>Origine</dt><dd>{selected.origin || '—'}</dd></div>
       </dl>
-      {(selected.reportId || selected.hlsDiagnosticClauseRef || selected.ethicsDueDiligenceId) && <section>
+      {(selected.reportId || selected.riskId || selected.obligationId || selected.hlsDiagnosticClauseRef || selected.ethicsDueDiligenceId) && <section>
         <h3>Origine de l’action</h3>
-        {selected.reportId && <button type="button" className="button button-outline" onClick={() => onOpenReport?.(selected.reportId!)}>Signalement source <ArrowUpRight size={16}/></button>}
-        {selected.hlsDiagnosticClauseRef && <button type="button" className="button button-outline" disabled={busy} onClick={() => void showHlsSource(selected)}>Clause {selected.hlsDiagnosticClauseRef} <ArrowUpRight size={16}/></button>}
-        {selected.ethicsDueDiligenceId && <button type="button" className="button button-outline" disabled={busy} onClick={() => void showDueDiligenceSource(selected)}>Constat de diligence <ArrowUpRight size={16}/></button>}
+        <div className="task-detail-tools">
+          {selected.reportId && <button type="button" className="button button-outline" onClick={() => onOpenReport?.(selected.reportId!)}>Signalement source <ArrowUpRight size={16}/></button>}
+          {selected.riskId && <button type="button" className="button button-outline" onClick={() => onOpenRisk?.(selected.riskId!)}>Risque source <ArrowUpRight size={16}/></button>}
+          {selected.obligationId && <button type="button" className="button button-outline" onClick={() => onOpenObligation?.(selected.obligationId!)}>Obligation source <ArrowUpRight size={16}/></button>}
+          {selected.hlsDiagnosticClauseRef && <button type="button" className="button button-outline" disabled={busy} onClick={() => void showHlsSource(selected)}>Clause {selected.hlsDiagnosticClauseRef} <ArrowUpRight size={16}/></button>}
+          {selected.ethicsDueDiligenceId && <button type="button" className="button button-outline" disabled={busy} onClick={() => void showDueDiligenceSource(selected)}>Constat de diligence <ArrowUpRight size={16}/></button>}
+        </div>
       </section>}
       <section><h3>Suivi</h3><div className="task-detail-tools">
         <button type="button" className="button button-outline" disabled={busy} onClick={() => setDiscussion(selected)}>Commentaires</button>

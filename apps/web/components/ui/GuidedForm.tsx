@@ -38,6 +38,9 @@ export default function GuidedForm({ title, description, children, onSubmit, cla
   const pages = useMemo(() => React.Children.toArray(children), [children]);
   const [step, setStep] = useState(0);
   const review = step === pages.length;
+  const totalSteps = pages.length + 1;
+  const progressPct = Math.round(((step + 1) / totalSteps) * 100);
+
   useEffect(() => {
     const form = formRef.current;
     if (!form || form.getAttribute('role') !== 'dialog') return;
@@ -54,6 +57,7 @@ export default function GuidedForm({ title, description, children, onSubmit, cla
     document.addEventListener('keydown', handleKeyDown);
     return () => { cancelAnimationFrame(frame); document.removeEventListener('keydown', handleKeyDown); previous?.focus(); };
   }, []);
+
   const labels = pages.map((page, index) => {
     if (React.isValidElement<{ title?: string }>(page) && page.props.title) return page.props.title;
     return `Étape ${index + 1}`;
@@ -102,33 +106,109 @@ export default function GuidedForm({ title, description, children, onSubmit, cla
       return { label: fieldLabel(field), value: value.trim() || '—' };
     }).filter(item => item.value !== '—') : [];
 
-  return <form ref={formRef} noValidate role={className.includes('document-form') || className.includes('action-modal') ? 'dialog' : undefined} aria-modal={className.includes('document-form') || className.includes('action-modal') ? true : undefined} aria-labelledby={title ? titleId : undefined} className={`guided-form ${className}`} onSubmit={handleSubmit}>
-    {(title || description) && <header className="guided-form-heading">{title && <h2 id={titleId}>{title}</h2>}{description && <p>{description}</p>}</header>}
-    {error && <p className="document-error" role="alert">{error}</p>}
-    <div className="guided-workspace">
-    <ol className="guided-form-progress" aria-label="Progression du formulaire">
-      {labels.map((label, index) => <li key={label} className={index < step ? 'is-complete' : index === step ? 'is-current' : ''}>
-        <button type="button" disabled={busy || index >= step} aria-current={index === step ? 'step' : undefined} onClick={() => setStep(index)}>
-          <span className="guided-form-marker">{index < step ? <Check size={14} /> : index + 1}</span><span>{label}</span>
-        </button>
-      </li>)}
-      <li className={review ? 'is-current' : ''}><span className="guided-form-marker"><ClipboardCheck size={14}/></span><span>Vérification</span></li>
-    </ol>
-    <div className="guided-form-pages">
-      {pages.map((page, index) => <section key={index} data-guided-page={index} hidden={index !== step} aria-hidden={index !== step}>{page}</section>)}
-      {review && <section className="guided-review" aria-labelledby={reviewId}><div className="guided-review-intro"><span className="guided-review-icon"><ClipboardCheck size={18}/></span><div><h3 id={reviewId}>Vérifiez les informations</h3><p>Relisez votre saisie avant de la transmettre.</p></div></div>
-        {summary.length ? <dl>{summary.map((item, index) => <div key={`${item.label}-${index}`}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl> : <p className="guided-review-empty">Aucune valeur à récapituler. Vous pouvez valider le formulaire.</p>}
-      </section>}
-    </div>
-    </div>
-    <footer className="guided-form-footer">
-      <div>{step > 0 && <button type="button" className="button button-outline" disabled={busy} onClick={() => setStep(current => Math.max(0, current - 1))}><ArrowLeft size={15}/> Retour</button>}</div>
-      <div className="guided-form-footer-actions">
-        {onCancel && <button type="button" className="button button-quiet" disabled={busy} onClick={onCancel}>{cancelLabel}</button>}
-        <button type="submit" className="button button-primary" disabled={busy}>{review ? <>{busy ? submittingLabel : submitLabel}<Check size={15}/></> : <>Continuer<ArrowRight size={15}/></>}</button>
+  return (
+    <form
+      ref={formRef}
+      noValidate
+      role={className.includes('document-form') || className.includes('action-modal') ? 'dialog' : undefined}
+      aria-modal={className.includes('document-form') || className.includes('action-modal') ? true : undefined}
+      aria-labelledby={title ? titleId : undefined}
+      className={`guided-form ${className}`}
+      onSubmit={handleSubmit}
+    >
+      <div className="sheet-drag-handle" aria-hidden="true" />
+      {(title || description) && (
+        <header className="guided-form-heading">
+          <span className="guided-step-badge">Étape {step + 1} sur {totalSteps}</span>
+          {title && <h2 id={titleId}>{title}</h2>}
+          {description && <p>{description}</p>}
+        </header>
+      )}
+      <div className="guided-progress-track" aria-hidden="true">
+        <div className="guided-progress-fill" style={{ width: `${progressPct}%` }} />
       </div>
-    </footer>
-  </form>;
+      {error && <p className="document-error" role="alert">{error}</p>}
+      <div className="guided-workspace">
+        <ol className="guided-form-progress" aria-label="Progression du formulaire">
+          {labels.map((label, index) => (
+            <li key={label} className={index < step ? 'is-complete' : index === step ? 'is-current' : ''}>
+              <button
+                type="button"
+                disabled={busy || index >= step}
+                aria-current={index === step ? 'step' : undefined}
+                onClick={() => setStep(index)}
+              >
+                <span className="guided-form-marker">{index < step ? <Check size={14} /> : index + 1}</span>
+                <span>{label}</span>
+              </button>
+            </li>
+          ))}
+          <li className={review ? 'is-current' : ''}>
+            <span className="guided-form-marker"><ClipboardCheck size={14} /></span>
+            <span>Vérification</span>
+          </li>
+        </ol>
+        <div className="guided-form-pages">
+          {pages.map((page, index) => (
+            <section key={index} data-guided-page={index} hidden={index !== step} aria-hidden={index !== step}>
+              {page}
+            </section>
+          ))}
+          {review && (
+            <section className="guided-review" aria-labelledby={reviewId}>
+              <div className="guided-review-intro">
+                <span className="guided-review-icon"><ClipboardCheck size={18} /></span>
+                <div>
+                  <h3 id={reviewId}>Vérifiez les informations</h3>
+                  <p>Relisez votre saisie avant de la transmettre.</p>
+                </div>
+              </div>
+              {summary.length ? (
+                <dl>
+                  {summary.map((item, index) => (
+                    <div key={`${item.label}-${index}`}>
+                      <dt>{item.label}</dt>
+                      <dd>{item.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="guided-review-empty">Aucune valeur à récapituler. Vous pouvez valider le formulaire.</p>
+              )}
+            </section>
+          )}
+        </div>
+      </div>
+      <footer className="guided-form-footer">
+        <div>
+          {step > 0 && (
+            <button
+              type="button"
+              className="button button-outline"
+              disabled={busy}
+              onClick={() => setStep(current => Math.max(0, current - 1))}
+            >
+              <ArrowLeft size={15} /> Retour
+            </button>
+          )}
+        </div>
+        <div className="guided-form-footer-actions">
+          {onCancel && (
+            <button type="button" className="button button-quiet" disabled={busy} onClick={onCancel}>
+              {cancelLabel}
+            </button>
+          )}
+          <button type="submit" className="button button-primary" disabled={busy}>
+            {review ? (
+              <>{busy ? submittingLabel : submitLabel}<Check size={15} /></>
+            ) : (
+              <>Continuer<ArrowRight size={15} /></>
+            )}
+          </button>
+        </div>
+      </footer>
+    </form>
+  );
 }
 
 function validatePageAt(form: HTMLFormElement | null, index: number) {
