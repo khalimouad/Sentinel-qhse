@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardCheck,
+  Database,
   Download,
   FileText,
   FlaskConical,
@@ -28,6 +29,7 @@ import {
 } from 'lucide-react';
 import type { TenantSummary, WorkspaceContext } from '@sentinelle/contracts';
 import { resetDemo } from '../lib/demo.mjs';
+import ModuleFieldsSetup from './ModuleFieldsSetup';
 
 interface Props {
   context: WorkspaceContext;
@@ -43,7 +45,7 @@ interface Props {
   onSwitchTenant: (tenantId: string) => void;
 }
 
-type SettingsTab = 'general' | 'qhse' | 'appearance' | 'admin';
+type SettingsTab = 'general' | 'fields' | 'qhse' | 'appearance' | 'admin';
 
 interface WorkspacePrefs {
   organizationDisplayName: string;
@@ -245,6 +247,14 @@ export default function SettingsPage({
         </button>
         <button
           type="button"
+          className={`odoo-tab-btn ${tab === 'fields' ? 'is-active' : ''}`}
+          onClick={() => setTab('fields')}
+        >
+          <Database size={16} />
+          <span>Modules & Champs</span>
+        </button>
+        <button
+          type="button"
           className={`odoo-tab-btn ${tab === 'qhse' ? 'is-active' : ''}`}
           onClick={() => setTab('qhse')}
         >
@@ -268,6 +278,9 @@ export default function SettingsPage({
           <span>Administration</span>
         </button>
       </nav>
+
+      {/* TAB: MODULES & CHAMPS (Odoo Many2one / Many2many / One2many) */}
+      {tab === 'fields' && <ModuleFieldsSetup tenantId={context.tenant.id} />}
 
       {/* TAB 1: GÉNÉRAL & SOCIÉTÉ */}
       {tab === 'general' && (
