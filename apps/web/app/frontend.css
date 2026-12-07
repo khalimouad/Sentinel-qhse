@@ -2960,3 +2960,78 @@ html.dark .module-iso-badge {
   font-size: 13px;
   color: var(--muted);
 }
+
+/* ==========================================================================
+   Font Reliability & One UI Pull-Up Bottom Sheets for All Modals / Wizards
+   ========================================================================== */
+
+body {
+  font-family: var(--font-inter), 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4,
+.sidebar-brand-copy b,
+.topbar-page-title {
+  font-family: var(--font-heading), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modal-backdrop,
+.action-discussion-backdrop {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 20px 16px 0;
+}
+
+.modal-backdrop > div {
+  width: min(100%, 740px);
+  display: flex;
+  justify-content: center;
+}
+
+.modal,
+.action-discussion-dialog,
+.quick-create-sheet {
+  width: min(100%, 740px);
+  max-height: 90dvh;
+  margin: 0 auto;
+  border-radius: 28px 28px 0 0;
+  border-bottom: 0;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  animation: sheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sheet-drag-handle {
+  display: block;
+}
+
+@media (max-width: 960px) {
+  .modal-backdrop,
+  .action-discussion-backdrop {
+    padding: 0;
+  }
+
+  .modal-backdrop > div,
+  .modal,
+  .action-discussion-dialog,
+  .quick-create-sheet {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 28px 28px 0 0;
+  }
+}

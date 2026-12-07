@@ -27,8 +27,8 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr">
-      <body className={`${bodyFont.variable} ${headingFont.variable}`}>
+    <html lang="fr" className={`${bodyFont.variable} ${headingFont.variable}`}>
+      <body>
         <DemoBanner />
         {children}
       </body>
