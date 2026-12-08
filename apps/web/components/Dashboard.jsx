@@ -63,6 +63,7 @@ import SafetyWorkPermitsPage from './SafetyWorkPermitsPage';
 import SafetyVisitorsPage from './SafetyVisitorsPage';
 import SafetyPpePage from './SafetyPpePage';
 import SafetySdsPage from './SafetySdsPage';
+import LoginPortal from './LoginPortal';
 import SafetyExercisesPage from './SafetyExercisesPage';
 import SafetyParticipationPage from './SafetyParticipationPage';
 import SafetyContractorsPage from './SafetyContractorsPage';
@@ -453,6 +454,14 @@ export default function App() {
           )}
         </div>
 
+        <a
+          className="sidebar-admin-link"
+          href={workspace.authentication === 'demo' || demoMode ? '/demo/admin' : '/admin'}
+        >
+          <Building2 size={15} aria-hidden="true" />
+          <span>Administration plateforme</span>
+        </a>
+
         <div className="sidebar-profile">
           <div className="sidebar-profile-avatar">{actorInitials}</div>
           <div className="sidebar-profile-text">
@@ -476,6 +485,15 @@ export default function App() {
       </div>
     </>
   );
+
+  if (!demoMode && !workspace.loading && !context) {
+    return (
+      <LoginPortal
+        statusHint={workspace.error || undefined}
+        onRetry={workspace.refresh}
+      />
+    );
+  }
 
   return (
     <div className="operations-shell">

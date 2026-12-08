@@ -1,6 +1,7 @@
 // Browser-only fixtures. Never imported by API, authentication or database code.
 import { demoFoodSafety } from './demo-food-safety.mjs';
 import { demoContextAnalysis, demoHlsDiagnostics, demoSafetyHealth, demoSatisfaction } from './demo-missing-modules.mjs';
+import { demoPlatform } from './demo-platform.mjs';
 import { demoProcesses } from './demo-processes.mjs';
 import { demoRegister, isDemoRegister } from './demo-registers.mjs';
 import { demoPpe, demoSafetyMetrics } from './demo-safety.mjs';
@@ -349,16 +350,7 @@ Preuve : ${row.evidence}`});
     result=detail(collection,item);}else{const items=s.actions.filter(x=>x[link]===id);result={...page(items,q),open:items.filter(x=>x.status==='open').length};}
   }else if(method==='GET')result=detail(collection,item);else unsupported();
  }
- else if(kind==='platform'){
-  const parts=url.pathname.slice(1).split('/');const companyId=parts[2];
-  if(id==='context')result={issuer:'urn:sentinelle:demo'};
-  else if(id!=='companies')unsupported();
-  else if(!companyId){if(method!=='GET')unsupported();result=page([s.tenant].filter(x=>x.name.toLowerCase().includes((q.get('search')||'').toLowerCase())),q);}
-  else if(companyId!==s.tenant.id)throw new Error('Entreprise fictive introuvable.');
-  else if(parts[3]==='accounts'){if(method!=='GET')unsupported();result=page(s.accounts.filter(x=>(q.get('role')==='all'||!q.get('role')||q.get('role')===x.role)&&(q.get('status')==='all'||!q.get('status')||x.enabled===(q.get('status')==='active'))&&`${x.name} ${x.subject}`.toLowerCase().includes((q.get('search')||'').toLowerCase())),q);}
-  else if(parts[3]==='history')result=page(s.platformEvents,q);
-  else if(parts.length===3)result={...s.tenant,sites:s.sites,accountCount:s.accounts.length,eventCount:s.platformEvents.length};else unsupported();
- }
+ else if(kind==='platform')result=demoPlatform(s,url.pathname.slice(1),method,input,q);
  else if(kind==='food-safety')result=demoFoodSafety(s,url.pathname.slice(1),method,input,q);
  else if(kind==='safety-health')result=demoSafetyHealth(s,url.pathname.slice(1),method,input,q);
  else if(kind==='context-analysis')result=demoContextAnalysis(s,url.pathname.slice(1),method,input,q);
