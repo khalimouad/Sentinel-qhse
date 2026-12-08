@@ -58,6 +58,9 @@
   --font-manrope: var(--font-display);
 
   /* Compatibility aliases */
+  --accent: var(--emerald);
+  --accent-hover: var(--emerald-hover);
+  --border: var(--line);
   --paper: var(--surface);
   --green: var(--emerald);
   --green-dark: var(--emerald-hover);
@@ -3053,34 +3056,86 @@ body:has(.demo-disclosure) .workspace-sidebar {
 /* Odoo-style Settings Tabs & Premade Editable Fields */
 .odoo-settings-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  margin-bottom: 18px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.odoo-settings-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .odoo-tab-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  min-height: 42px;
   padding: 9px 15px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
   font-size: 13.5px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.odoo-tab-btn svg {
+  color: var(--muted);
+  flex-shrink: 0;
+  transition: color 0.16s ease;
 }
 
 .odoo-tab-btn:hover {
-  border-color: var(--accent);
+  background: var(--surface-subtle);
+  border-color: var(--line);
   color: var(--ink);
 }
 
+.odoo-tab-btn:hover svg {
+  color: var(--emerald);
+}
+
 .odoo-tab-btn.is-active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(7, 134, 83, 0.26);
+}
+
+.odoo-tab-btn.is-active svg {
+  color: #ffffff;
+}
+
+.odoo-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.odoo-tab-btn.is-active .odoo-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.3);
   color: #ffffff;
 }
 
@@ -3550,9 +3605,12 @@ html.dark .status-tone-purple {
 .sub-tabs-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   overflow-x: auto;
-  padding: 2px 0 6px;
+  padding: 5px;
+  border-radius: 18px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
   scrollbar-width: none;
 }
 
@@ -3564,17 +3622,23 @@ html.dark .status-tone-purple {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 9px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 13px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sub-tab-pill:hover {
+  background: var(--surface);
+  border-color: var(--line);
 }
 
 .sub-tab-pill small {
@@ -3582,18 +3646,21 @@ html.dark .status-tone-purple {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
-  background: var(--surface-subtle);
+  background: var(--surface);
   color: var(--muted);
+  border: 1px solid var(--line);
 }
 
 .sub-tab-pill.is-active {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--emerald);
+  border-color: var(--emerald);
   color: #ffffff;
+  box-shadow: 0 3px 10px rgba(7, 134, 83, 0.24);
 }
 
 .sub-tab-pill.is-active small {
   background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.3);
   color: #ffffff;
 }
 

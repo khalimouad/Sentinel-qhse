@@ -236,45 +236,59 @@ export default function SettingsPage({
       )}
 
       {/* Odoo-style category bar */}
-      <nav className="odoo-settings-tabs" aria-label="Sections des paramètres">
+      <nav className="odoo-settings-tabs" role="tablist" aria-label="Sections des paramètres">
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'general'}
           className={`odoo-tab-btn ${tab === 'general' ? 'is-active' : ''}`}
           onClick={() => setTab('general')}
         >
-          <Building2 size={16} />
+          <Building2 size={16} aria-hidden="true" />
           <span>Général & Société</span>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'fields'}
           className={`odoo-tab-btn ${tab === 'fields' ? 'is-active' : ''}`}
           onClick={() => setTab('fields')}
         >
-          <Database size={16} />
+          <Database size={16} aria-hidden="true" />
           <span>Modules & Champs</span>
+          <small className="odoo-tab-count">12</small>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'qhse'}
           className={`odoo-tab-btn ${tab === 'qhse' ? 'is-active' : ''}`}
           onClick={() => setTab('qhse')}
         >
-          <Sliders size={16} />
+          <Sliders size={16} aria-hidden="true" />
           <span>Règles QHSE & ISO</span>
+          <small className="odoo-tab-count">
+            {Object.values(draft.standards).filter(Boolean).length}
+          </small>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'appearance'}
           className={`odoo-tab-btn ${tab === 'appearance' ? 'is-active' : ''}`}
           onClick={() => setTab('appearance')}
         >
-          <Palette size={16} />
+          <Palette size={16} aria-hidden="true" />
           <span>Apparence & Accès</span>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'admin'}
           className={`odoo-tab-btn ${tab === 'admin' ? 'is-active' : ''}`}
           onClick={() => setTab('admin')}
         >
-          <Wrench size={16} />
+          <Wrench size={16} aria-hidden="true" />
           <span>Administration</span>
         </button>
       </nav>
