@@ -38,3 +38,18 @@ test('confidential-alert demonstration stores only a fictitious local case and d
  assert.equal(updated.events[0].note,'Complément fictif');
  await assert.rejects(req('ethics/confidential-alerts/intake-links','POST',{siteId}),/pas disponibles/);
 });
+
+test('audit demo publishes a template and applies its checklist to a planned audit',async()=>{
+ const audit=(await req('audits')).items[0];
+ const template=await req('audit-templates','POST',{siteId:audit.siteId,code:'DEMO-AUDIT',title:'Checklist fictive',standard:audit.standard,expectedVersion:0,questions:[{clause:'7.3',question:'Les consignes sont-elles disponibles ?'}]});
+ assert.equal((await req(`audit-templates?siteId=${audit.siteId}`)).total,1);
+ const updated=await req(`audits/${audit.id}/template`,'POST',{revision:audit.revision,templateId:template.id,replace:true});
+ assert.equal(updated.audit.checklist[0].question,'Les consignes sont-elles disponibles ?');
+});
+
+test('audit qualification demo records and verifies a colleague’s qualification',async()=>{
+ const qualification=await req('auditor-qualifications','POST',{siteId,userId:context.members[1].id,standard:'ISO 45001',validFrom:'2026-01-01',validUntil:'2030-12-31',evidenceReference:'Certificat fictif',assessment:'Formation simulée'});
+ const verified=await req(`auditor-qualifications/${qualification.id}/verifications`,'POST',{method:'document_review',result:'verified',sourceReference:'Document fictif'});
+ assert.equal(verified.verificationStatus,'verified');assert.equal((await req(`auditor-qualifications/${qualification.id}/verifications`)).length,1);
+ await assert.rejects(req('auditor-qualifications','POST',{siteId,userId:context.actor.id}),/Vérifiez/);
+});
