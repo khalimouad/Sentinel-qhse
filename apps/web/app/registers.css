@@ -559,6 +559,7 @@
   display: none;
 }
 
+.reports-page .record-workspace,
 .reports-page .record-view,
 .reports-page .record-view .document-detail {
   min-width: 0;
