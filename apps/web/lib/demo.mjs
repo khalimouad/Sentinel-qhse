@@ -2,6 +2,7 @@
 import { demoAiCompliance } from './demo-ai-compliance.mjs';
 import { demoCosmetics } from './demo-cosmetics.mjs';
 import { demoFoodSafety } from './demo-food-safety.mjs';
+import { demoEthics } from './demo-ethics.mjs';
 import { demoGovernance } from './demo-governance.mjs';
 import { demoManagementReview } from './demo-management-review.mjs';
 import { demoMedical } from './demo-medical.mjs';
@@ -146,7 +147,7 @@ export async function demoApi(path,tenantId,options={}){
    result=item;}else result=item;
  }
  else if(kind==='processes')result=demoProcesses(s,{parts:url.pathname.slice(1).split('/'),query:q,method,input,page,filter});
- else if(kind==='ethics'){if(method!=='GET')unsupported();result=command==='relations'?{items:[],total:0,assessments:0,gifts:0,conflicts:0,donations:0}:id==='summary'?{asOf:now(),asOfDate:day(),thirdParties:{total:0,withAssessment:0,withoutAssessment:0,highRisk:0},assessments:{total:0,awaitingDecision:0,overdueReview:0},declarations:{gifts:0,conflicts:0,donations:0,awaitingDecision:0},controls:{total:0,plannedTests:0,overdueTests:0,completedTests:0,nonEffectiveTests:0,openActions:0,overdueItems:[]}}:{items:[],total:0};}
+ else if(kind==='ethics')result=demoEthics(s,url.pathname.slice(1),method,input,q);
  else if(isDemoRegister(kind))result=demoRegister(s,{kind,id,operation:command,method,query:q,input,page,action});
  else if(kind==='safety-ppe')result=demoPpe(s,{query:q,id,operation:command,method,input,page});
  else if(kind==='safety-metrics')result=demoSafetyMetrics(s,{query:q,id,method,input,page});

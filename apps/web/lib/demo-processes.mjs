@@ -14,10 +14,24 @@ function indicatorFields(state,input){
 
 export function demoProcesses(state,{parts,query,method,input,page,filter}){
  const [,id,section,indicatorId,operation]=parts;
- const processes=state.processes??[];
+ if(!Array.isArray(state.processes)){
+  const site=state.sites[0],owner=state.members[0];
+  state.processes=[{id:'demo-process-reception',code:'PR-01',title:'Accueil et sécurité — exemple fictif',category:'operational',purpose:'Accueillir les équipes et prévenir les situations dangereuses.',inputs:'Planning et consignes de sécurité',outputs:'Accueil réalisé et risques signalés',ownerId:owner.id,siteId:site.id,siteName:site.name,status:'active',revision:1,links:[],interactions:[],indicators:[]}];
+ }
+ const processes=state.processes;
  const process=processes.find(item=>item.id===id);
  const scope=()=>filter(processes,query).filter(item=>!query.get('status')||item.status===query.get('status'));
  if(method==='GET'&&!id)return page(scope(),query);
+ if(method==='GET'&&id==='indicator-alerts'){
+  const today=new Date().toISOString().slice(0,10),months={monthly:1,quarterly:3,semiannual:6,annual:12};
+  const alerts=scope().filter(row=>row.status==='active').flatMap(row=>row.indicators.filter(indicator=>!row.indicators.some(next=>next.supersedes_id===indicator.id)).flatMap(indicator=>{
+   const interval=months[indicator.frequency];if(!interval)return [];
+   const base=new Date((indicator.latestOn||indicator.createdAt).slice(0,10)+'T00:00:00Z');if(Number.isNaN(base.valueOf()))return [];
+   base.setUTCMonth(base.getUTCMonth()+interval);const dueOn=base.toISOString().slice(0,10);if(dueOn>today)return [];
+   return [{indicatorId:indicator.id,processId:row.id,processCode:row.code,processTitle:row.title,indicatorTitle:indicator.title,dueOn,ownerName:state.members.find(member=>member.id===indicator.ownerId)?.name||''}];
+  })).sort((a,b)=>a.dueOn.localeCompare(b.dueOn));
+  const result=page(alerts,query);return {...result,hasMore:Number(query.get('offset')||0)+result.items.length<result.total};
+ }
  if(method==='GET'&&id==='map'){
   const {items:nodes,total}=page(scope(),query);
   const visible=new Set(nodes.map(node=>node.id));
