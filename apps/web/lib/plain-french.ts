@@ -140,10 +140,40 @@ export const MODULE_META: Record<string, ModuleMeta> = {
     isoBadge: 'Confidentiel · ISO 37001',
     subtitle: 'Exposition dédiée aux risques de corruption par processus et site.',
   },
+  'Revue de direction': {
+    plainTitle: 'Revues de direction ISO 9.3',
+    isoBadge: 'HLS §9.3',
+    subtitle: 'Synthèse consolidée des entrées QHSE, décisions tracées et PV signé PDF.',
+  },
+  'Agent IA Conformité': {
+    plainTitle: 'Veille & Assistant IA sourcé',
+    isoBadge: 'Agent IA · §3',
+    subtitle: 'Veille réglementaire multi-juridictions avec validation humaine obligatoire et Q&A cité.',
+  },
+  'RSE (ISO 26000)': {
+    plainTitle: 'Responsabilité sociétale (RSE)',
+    isoBadge: 'ISO 26000',
+    subtitle: 'Auto-évaluation des 7 questions centrales, indicateurs RSE et rapport PDF.',
+  },
+  'Gouvernance (ISO 37000)': {
+    plainTitle: 'Gouvernance & continuité (PCA)',
+    isoBadge: 'ISO 37000',
+    subtitle: 'Délégations de pouvoirs, comités de gouvernance et plans de continuité d’activité.',
+  },
+  'Dispositifs médicaux (ISO 13485)': {
+    plainTitle: 'Dispositifs médicaux & UDI',
+    isoBadge: 'ISO 13485 / 14971',
+    subtitle: 'Dossiers techniques, risques produit, traçabilité UDI < 2 h et matériovigilance.',
+  },
+  'Cosmétiques BPF (ISO 22716)': {
+    plainTitle: 'Bonnes Pratiques Cosmétiques',
+    isoBadge: 'ISO 22716 · BPF',
+    subtitle: 'Matières premières, dossiers de lot & DIP, libération et cosmétovigilance.',
+  },
   Paramètres: {
     plainTitle: 'Réglages de votre espace',
     isoBadge: 'Préférences',
-    subtitle: 'Profil, organisation, sites autorisés, thème clair/sombre et administration.',
+    subtitle: 'Profil, organisation, sites autorisés, intégrations API, langue et administration.',
   },
 };
 

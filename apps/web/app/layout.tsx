@@ -21,6 +21,7 @@ export const metadata: Metadata = {
   title: 'Sentinel QHSE — Pilotage intégré',
   description:
     'Plateforme QHSE, risques et conformité pour vos organisations en Afrique et en Europe.',
+  manifest: '/manifest.json',
 };
 
 export default function RootLayout({

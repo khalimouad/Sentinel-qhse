@@ -4,7 +4,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BookOpenCheck,
+  Bot,
   Building2,
+  CalendarCheck2,
   Check,
   CheckCheck,
   ChevronDown,
@@ -13,8 +15,11 @@ import {
   Download,
   FileCheck2,
   FileText,
+  FlaskConical,
   Globe2,
+  HeartHandshake,
   Home,
+  Landmark,
   LayoutDashboard,
   ListChecks,
   LockKeyhole,
@@ -26,6 +31,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Stethoscope,
   Sun,
   Users,
   X,
@@ -69,8 +75,15 @@ import SafetyParticipationPage from './SafetyParticipationPage';
 import SafetyContractorsPage from './SafetyContractorsPage';
 import SafetyHealthPage from './SafetyHealthPage';
 import FoodSafetyProductsPage from './FoodSafetyProductsPage';
+import ManagementReviewPage from './ManagementReviewPage';
+import ComplianceAiAgentPage from './ComplianceAiAgentPage';
+import RseIso26000Page from './RseIso26000Page';
+import GovernancePage from './GovernancePage';
+import MedicalDevicesPage from './MedicalDevicesPage';
+import CosmeticsGmpPage from './CosmeticsGmpPage';
 import SettingsPage from './SettingsPage';
 import GlobalSearch from './GlobalSearch';
+import OfflineSyncBar from './ui/OfflineSyncBar';
 import GuidedForm, { WizardPage } from './ui/GuidedForm';
 import ChoiceCards from './ui/ChoiceCards';
 
@@ -81,6 +94,8 @@ const ICON_MAP = {
   audits: ClipboardCheck,
   documents: FileText,
   compliance: BookOpenCheck,
+  aiCompliance: Bot,
+  managementReview: CalendarCheck2,
   processes: Activity,
   context: Users,
   hls: ClipboardCheck,
@@ -100,6 +115,10 @@ const ICON_MAP = {
   permits: ShieldAlert,
   environment: Globe2,
   foodSafety: ShieldCheck,
+  rse: HeartHandshake,
+  governance: Landmark,
+  medicalDevices: Stethoscope,
+  cosmetics: FlaskConical,
   ethics: LockKeyhole,
   ethicsMap: ShieldAlert,
   settings: Settings2,
@@ -905,6 +924,8 @@ export default function App() {
           );
         })()}
 
+        {context && <OfflineSyncBar context={context} siteName={activeSite} />}
+
         <main id="workspace-content" className="workspace-body">
           {!context ? (
             <section className="module-page workspace-unavailable" aria-live="polite">
@@ -1226,6 +1247,43 @@ export default function App() {
                 );
                 setPage('Diagnostic HLS');
               }}
+            />
+          ) : page === 'Revue de direction' ? (
+            <ManagementReviewPage
+              key={`${context.tenant.id}.${activeSite}`}
+              context={context}
+              siteName={activeSite}
+              onActionsChanged={workspace.refreshActions}
+            />
+          ) : page === 'Agent IA Conformité' ? (
+            <ComplianceAiAgentPage
+              key={`${context.tenant.id}.${activeSite}`}
+              context={context}
+              siteName={activeSite}
+            />
+          ) : page === 'RSE (ISO 26000)' ? (
+            <RseIso26000Page
+              key={`${context.tenant.id}.${activeSite}`}
+              context={context}
+              siteName={activeSite}
+            />
+          ) : page === 'Gouvernance (ISO 37000)' ? (
+            <GovernancePage
+              key={`${context.tenant.id}.${activeSite}`}
+              context={context}
+              siteName={activeSite}
+            />
+          ) : page === 'Dispositifs médicaux (ISO 13485)' ? (
+            <MedicalDevicesPage
+              key={`${context.tenant.id}.${activeSite}`}
+              context={context}
+              siteName={activeSite}
+            />
+          ) : page === 'Cosmétiques BPF (ISO 22716)' ? (
+            <CosmeticsGmpPage
+              key={`${context.tenant.id}.${activeSite}`}
+              context={context}
+              siteName={activeSite}
             />
           ) : page === 'Paramètres' ? (
             <SettingsPage

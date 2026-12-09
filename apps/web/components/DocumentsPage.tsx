@@ -11,6 +11,7 @@ import AttachmentsPanel from './AttachmentsPanel';
 import DocumentDistribution from './DocumentDistribution';
 import ActionDiscussion from './ActionDiscussion';
 import GuidedForm, { WizardPage } from './ui/GuidedForm';
+import { exportOfficialPdf } from '../lib/report-export';
 
 const labels: Record<DocumentStatus,string> = { draft: 'Brouillon', in_review: 'En vérification', pending_approval: 'À approuver', published: 'Publié', rejected: 'À reprendre', archived: 'Archivé', withdrawn: 'Retiré' };
 const message = (error: unknown) => error instanceof Error ? error.message : 'Une erreur est survenue.';
@@ -170,10 +171,43 @@ export default function DocumentsPage({ context,siteName,initialDocumentId,demo=
             {context.canWrite&&['published','archived'].includes(version.status)&&<button className="button" disabled={pending||fileBusy} onClick={()=>void showReceipts()}>Lectures confirmées</button>}
             <button className="button button-outline" disabled={pending||fileBusy} onClick={()=>setRecordDiscussion(true)}>Commentaires du document</button>
             <button className="button" disabled={pending||fileBusy} onClick={()=>void showHistory()}><Clock3 size={14} /> Historique</button>
+            <button className="button button-outline" type="button" onClick={()=>exportOfficialPdf({
+              title: `${detail.document.code} — ${detail.document.title}`,
+              subtitle: `Version v${version.number} · ${labels[version.status]}`,
+              organization: context.tenant.name,
+              site: detail.document.siteName,
+              reference: `${detail.document.code}-v${version.number}`,
+              kpis: [
+                { label: 'Auteur', value: name(version.authorId) },
+                { label: 'Vérificateur', value: name(version.reviewerId) },
+                { label: 'Approbateur', value: name(version.approverId) },
+                { label: 'Statut', value: labels[version.status] },
+              ],
+              sections: [
+                { heading: 'Contenu maîtrisé', paragraphs: version.content.split('\n').filter(Boolean) },
+                { heading: 'Certificat de signature & empreintes', bullets: [
+                  `Empreinte SHA-256 contenu : ${version.contentSha256}`,
+                  `Empreinte SHA-256 pièces jointes : ${version.attachmentsSha256}`,
+                  ...(version.reviewedAt ? [`Vérifié par ${name(version.reviewerId)} le ${new Date(version.reviewedAt).toLocaleString('fr-FR')}`] : []),
+                  ...(version.approvedAt ? [`Signé électroniquement par ${name(version.approverId)} le ${new Date(version.approvedAt).toLocaleString('fr-FR')}`] : []),
+                ] },
+              ],
+            })}><FileText size={14} /> Exporter PDF officiel</button>
             </div>
           </details>
           <AttachmentsPanel key={version.id} tenantId={tenant} parentType="document_version" parentId={version.id} disabled={pending||content.trim()!==version.content} onChanged={refreshFiles} onBusyChange={setFileBusy}/>
           {version.status==='draft'&&content.trim()!==version.content&&<p className="attachments-hint">Enregistrez le contenu avant de gérer les pièces jointes.</p>}
+          {version.approvedAt && (
+            <div className="esign-certificate" role="note" aria-label="Certificat de signature électronique">
+              <ShieldCheck size={18} aria-hidden="true" />
+              <div>
+                <strong>Certificat de signature électronique · Approbation tracée</strong>
+                <span>
+                  Signé par <b>{name(version.approverId)}</b> le {new Date(version.approvedAt).toLocaleString('fr-FR')} · Empreinte SHA-256 : <code>{String(version.contentSha256).slice(0, 24)}…</code>
+                </span>
+              </div>
+            </div>
+          )}
           <details className="document-secondary">
             <summary>Traçabilité de cette version</summary>
             <dl className="document-evidence-grid">

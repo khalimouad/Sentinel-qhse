@@ -1,0 +1,12 @@
+{
+  "name": "Sentinel QHSE — Plateforme intégrée QHSE, GRC & Conformité",
+  "short_name": "Sentinel QHSE",
+  "description": "Pilotage QHSE multi-normes ISO 9001, 14001, 45001, 22000, 37001, 26000, 13485, 22716 avec mode terrain hors connexion.",
+  "start_url": "/demo",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#059669",
+  "lang": "fr",
+  "orientation": "any"
+}

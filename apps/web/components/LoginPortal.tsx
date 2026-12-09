@@ -6,6 +6,7 @@ import {
   Building2,
   CheckCircle2,
   FlaskConical,
+  Globe,
   KeyRound,
   LockKeyhole,
   RefreshCw,
@@ -14,6 +15,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { useLocale } from '../lib/i18n';
 import { BulletList, StepStrip } from './ui/ReadableGuide';
 
 type PortalTarget = 'workspace' | 'admin';
@@ -28,6 +30,7 @@ export default function LoginPortal({
   statusHint?: string;
   onRetry?: () => void;
 }) {
+  const { locale, setLocale, t } = useLocale();
   const client = useRef<SupabaseClient | null>(null);
   const [target, setTarget] = useState<PortalTarget>(initialTarget);
   const [stage, setStage] = useState<Stage>('password');
@@ -139,14 +142,26 @@ export default function LoginPortal({
       <div className="login-portal-grid">
         {/* Left: Brand + Sign-in card */}
         <section className="panel login-portal-card" aria-labelledby="login-portal-title">
-          <div className="login-portal-brand">
-            <span className="login-portal-logo" aria-hidden="true">
-              <ShieldCheck size={22} />
-            </span>
-            <div>
-              <span className="section-kicker">SENTINEL QHSE · PORTAIL SÉCURISÉ</span>
-              <h1 id="login-portal-title">Connexion à votre espace</h1>
+          <div className="login-portal-brand" style={{ justifyContent: 'space-between', width: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <span className="login-portal-logo" aria-hidden="true">
+                <ShieldCheck size={22} />
+              </span>
+              <div>
+                <span className="section-kicker">{t('portal.kicker')}</span>
+                <h1 id="login-portal-title">{t('portal.title')}</h1>
+              </div>
             </div>
+            <button
+              type="button"
+              className="button button-outline"
+              onClick={() => setLocale(locale === 'fr' ? 'en' : 'fr')}
+              aria-label="Changer de langue"
+              style={{ padding: '6px 11px', fontSize: '12px', gap: '6px' }}
+            >
+              <Globe size={14} aria-hidden="true" />
+              <span>{locale.toUpperCase()}</span>
+            </button>
           </div>
 
           <div className="odoo-settings-tabs login-mode-tabs" role="tablist" aria-label="Espace cible">
@@ -158,7 +173,7 @@ export default function LoginPortal({
               onClick={() => setTarget('workspace')}
             >
               <ShieldCheck size={16} aria-hidden="true" />
-              <span>Espace QHSE</span>
+              <span>{t('portal.tab.workspace')}</span>
             </button>
             <button
               type="button"
@@ -168,7 +183,7 @@ export default function LoginPortal({
               onClick={() => setTarget('admin')}
             >
               <Building2 size={16} aria-hidden="true" />
-              <span>Administration plateforme</span>
+              <span>{t('portal.tab.admin')}</span>
             </button>
           </div>
 
@@ -176,18 +191,18 @@ export default function LoginPortal({
             ariaLabel="Étapes de connexion"
             steps={[
               {
-                label: 'Identifiants',
+                label: t('portal.step1'),
                 detail: target === 'admin' ? 'Compte admin plateforme' : 'Compte organisation',
                 active: stage === 'password',
                 done: stage === 'code',
               },
               {
-                label: 'Code 2FA',
+                label: t('portal.step2'),
                 detail: 'Vérification 6 chiffres',
                 active: stage === 'code',
               },
               {
-                label: target === 'admin' ? 'Console Admin' : 'Tableau QHSE',
+                label: target === 'admin' ? t('portal.step3.admin') : t('portal.step3.workspace'),
                 detail: 'Accès sécurisé',
               },
             ]}

@@ -25,11 +25,14 @@ import {
   Sun,
   UserCheck,
   Users,
+  Webhook,
   Wrench,
 } from 'lucide-react';
 import type { TenantSummary, WorkspaceContext } from '@sentinelle/contracts';
 import { resetDemo } from '../lib/demo.mjs';
+import { useLocale } from '../lib/i18n';
 import ModuleFieldsSetup from './ModuleFieldsSetup';
+import IntegrationsPanel from './IntegrationsPanel';
 
 interface Props {
   context: WorkspaceContext;
@@ -45,7 +48,7 @@ interface Props {
   onSwitchTenant: (tenantId: string) => void;
 }
 
-type SettingsTab = 'general' | 'fields' | 'qhse' | 'appearance' | 'admin';
+type SettingsTab = 'general' | 'fields' | 'qhse' | 'integrations' | 'appearance' | 'admin';
 
 interface WorkspacePrefs {
   organizationDisplayName: string;
@@ -63,6 +66,10 @@ interface WorkspacePrefs {
     iso14001: boolean;
     iso22000: boolean;
     iso37001: boolean;
+    iso26000: boolean;
+    iso37000: boolean;
+    iso13485: boolean;
+    iso22716: boolean;
   };
 }
 
@@ -93,6 +100,10 @@ const STANDARD_ITEMS = [
   { key: 'iso14001' as const, code: 'ISO 14001', label: 'Management environnemental', desc: 'Aspects & impacts, permis, déchets et situations d’urgence.' },
   { key: 'iso22000' as const, code: 'ISO 22000', label: 'Sécurité alimentaire & HACCP', desc: 'Produits, équipe HACCP, dangers CCP/PRPo, lots et rappels.' },
   { key: 'iso37001' as const, code: 'ISO 37001', label: 'Éthique & anticorruption', desc: 'Évaluation tiers, cadeaux, conflits d’intérêts et cartographie.' },
+  { key: 'iso26000' as const, code: 'ISO 26000', label: 'RSE — Responsabilité sociétale', desc: 'Auto-évaluation des 7 questions centrales, indicateurs RSE et rapport PDF.' },
+  { key: 'iso37000' as const, code: 'ISO 37000', label: 'Gouvernance & continuité (PCA)', desc: 'Délégations de pouvoirs, comités et plans de continuité d’activité.' },
+  { key: 'iso13485' as const, code: 'ISO 13485', label: 'Dispositifs médicaux & ISO 14971', desc: 'Dossiers techniques, risques produit, traçabilité UDI < 2 h et matériovigilance.' },
+  { key: 'iso22716' as const, code: 'ISO 22716', label: 'Cosmétiques — BPF & DIP', desc: 'Quarantaine matières premières, dossiers de lot, DIP et cosmétovigilance.' },
 ];
 
 function defaultPrefs(orgName: string): WorkspacePrefs {
@@ -112,6 +123,10 @@ function defaultPrefs(orgName: string): WorkspacePrefs {
       iso14001: true,
       iso22000: true,
       iso37001: true,
+      iso26000: true,
+      iso37000: true,
+      iso13485: true,
+      iso22716: true,
     },
   };
 }
@@ -187,6 +202,7 @@ export default function SettingsPage({
       .slice(0, 2)
       .toUpperCase() || '—';
 
+  const { locale, setLocale } = useLocale();
   const roleLabel = ROLE_LABELS[context.tenant.role] || context.tenant.role;
   const envBadge = demoMode
     ? { kind: 'demo', label: 'Mode démo' }
@@ -222,6 +238,15 @@ export default function SettingsPage({
               </button>
             </>
           )}
+          <button
+            type="button"
+            className="button button-outline"
+            onClick={() => setLocale(locale === 'fr' ? 'en' : 'fr')}
+            aria-label="Changer la langue de l’interface"
+          >
+            <Globe2 size={15} aria-hidden="true" />
+            <span>Langue : {locale.toUpperCase()}</span>
+          </button>
           <span className={`availability-badge availability-${envBadge.kind}`}>
             <span className="availability-dot" aria-hidden="true" />
             {envBadge.label}
@@ -274,6 +299,17 @@ export default function SettingsPage({
         <button
           type="button"
           role="tab"
+          aria-selected={tab === 'integrations'}
+          className={`odoo-tab-btn ${tab === 'integrations' ? 'is-active' : ''}`}
+          onClick={() => setTab('integrations')}
+        >
+          <Webhook size={16} aria-hidden="true" />
+          <span>Intégrations & API</span>
+          <small className="odoo-tab-count">6</small>
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === 'appearance'}
           className={`odoo-tab-btn ${tab === 'appearance' ? 'is-active' : ''}`}
           onClick={() => setTab('appearance')}
@@ -295,6 +331,9 @@ export default function SettingsPage({
 
       {/* TAB: MODULES & CHAMPS (Odoo Many2one / Many2many / One2many) */}
       {tab === 'fields' && <ModuleFieldsSetup tenantId={context.tenant.id} />}
+
+      {/* TAB: INTÉGRATIONS & API (SIRH, ERP, LIMS, IoT, Webhooks) */}
+      {tab === 'integrations' && <IntegrationsPanel />}
 
       {/* TAB 1: GÉNÉRAL & SOCIÉTÉ */}
       {tab === 'general' && (

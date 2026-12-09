@@ -12,7 +12,23 @@ import {
   XCircle,
 } from 'lucide-react';
 
-export type StatusTone = 'success' | 'warning' | 'danger' | 'info' | 'purple' | 'neutral';
+export type StatusTone =
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'info'
+  | 'purple'
+  | 'neutral'
+  | 'ok'
+  | 'warn'
+  | 'muted';
+
+function normalizeTone(tone: StatusTone): 'success' | 'warning' | 'danger' | 'info' | 'purple' | 'neutral' {
+  if (tone === 'ok') return 'success';
+  if (tone === 'warn') return 'warning';
+  if (tone === 'muted') return 'neutral';
+  return tone;
+}
 
 export function statusTone(raw: string | null | undefined): StatusTone {
   const v = String(raw || '')
@@ -174,20 +190,23 @@ function ToneIcon({ tone }: { tone: StatusTone }) {
 
 export default function StatusBadge({
   label,
+  children,
   tone,
   icon,
   compact = false,
 }: {
-  label: string;
+  label?: string;
+  children?: ReactNode;
   tone?: StatusTone;
   icon?: ReactNode;
   compact?: boolean;
 }) {
-  const resolved = tone ?? statusTone(label);
+  const display = children ?? label ?? '';
+  const resolved = normalizeTone(tone ?? statusTone(typeof display === 'string' ? display : label));
   return (
     <span className={`status-badge status-tone-${resolved}${compact ? ' is-compact' : ''}`}>
       {icon !== undefined ? icon : <ToneIcon tone={resolved} />}
-      <span>{label}</span>
+      <span>{display}</span>
     </span>
   );
 }

@@ -1,9 +1,15 @@
 // Browser-only fixtures. Never imported by API, authentication or database code.
+import { demoAiCompliance } from './demo-ai-compliance.mjs';
+import { demoCosmetics } from './demo-cosmetics.mjs';
 import { demoFoodSafety } from './demo-food-safety.mjs';
+import { demoGovernance } from './demo-governance.mjs';
+import { demoManagementReview } from './demo-management-review.mjs';
+import { demoMedical } from './demo-medical.mjs';
 import { demoContextAnalysis, demoHlsDiagnostics, demoSafetyHealth, demoSatisfaction } from './demo-missing-modules.mjs';
 import { demoPlatform } from './demo-platform.mjs';
 import { demoProcesses } from './demo-processes.mjs';
 import { demoRegister, isDemoRegister } from './demo-registers.mjs';
+import { demoRse } from './demo-rse.mjs';
 import { demoPpe, demoSafetyMetrics } from './demo-safety.mjs';
 import { decideDocument, validateParticipants } from '../../api/src/documents/workflow.mjs';
 import { decideReport, validateCost } from '../../api/src/reports/workflow.mjs';
@@ -351,6 +357,12 @@ Preuve : ${row.evidence}`});
   }else if(method==='GET')result=detail(collection,item);else unsupported();
  }
  else if(kind==='platform')result=demoPlatform(s,url.pathname.slice(1),method,input,q);
+ else if(kind==='management-reviews')result=demoManagementReview(s,url.pathname.slice(1),method,input,q);
+ else if(kind==='ai-compliance')result=demoAiCompliance(s,{id,operation:command,method,input});
+ else if(kind==='rse')result=demoRse(s,{id,operation:command,method,input,action});
+ else if(kind==='governance')result=demoGovernance(s,{id,method,input});
+ else if(kind==='medical-devices')result=demoMedical(s,{id,method,input});
+ else if(kind==='cosmetics')result=demoCosmetics(s,{id,operation:command,method,input});
  else if(kind==='food-safety')result=demoFoodSafety(s,url.pathname.slice(1),method,input,q);
  else if(kind==='safety-health')result=demoSafetyHealth(s,url.pathname.slice(1),method,input,q);
  else if(kind==='context-analysis')result=demoContextAnalysis(s,url.pathname.slice(1),method,input,q);

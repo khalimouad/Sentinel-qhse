@@ -26,6 +26,12 @@ export type NavIconKey =
   | 'foodSafety'
   | 'ethics'
   | 'ethicsMap'
+  | 'managementReview'
+  | 'aiCompliance'
+  | 'rse'
+  | 'governance'
+  | 'medicalDevices'
+  | 'cosmetics'
   | 'settings';
 
 export interface NavItem {
@@ -96,6 +102,18 @@ export const NAV_HUBS: NavHub[] = [
         label: 'Conformité',
         slug: 'conformite',
         icon: 'compliance',
+      },
+      {
+        label: 'Agent IA Conformité',
+        shortLabel: 'Agent IA',
+        slug: 'agent-ia-conformite',
+        icon: 'aiCompliance',
+      },
+      {
+        label: 'Revue de direction',
+        shortLabel: 'Revue dir.',
+        slug: 'revue-de-direction',
+        icon: 'managementReview',
       },
       {
         label: 'Processus',
@@ -223,6 +241,36 @@ export const NAV_HUBS: NavHub[] = [
         label: 'Sécurité alimentaire',
         slug: 'securite-alimentaire',
         icon: 'foodSafety',
+      },
+    ],
+  },
+  {
+    id: 'specialized',
+    label: 'RSE & Filières spécialisées',
+    items: [
+      {
+        label: 'RSE (ISO 26000)',
+        shortLabel: 'RSE 26000',
+        slug: 'rse-iso-26000',
+        icon: 'rse',
+      },
+      {
+        label: 'Gouvernance (ISO 37000)',
+        shortLabel: 'Gouvernance',
+        slug: 'gouvernance-iso-37000',
+        icon: 'governance',
+      },
+      {
+        label: 'Dispositifs médicaux (ISO 13485)',
+        shortLabel: 'Médical 13485',
+        slug: 'dispositifs-medicaux-13485',
+        icon: 'medicalDevices',
+      },
+      {
+        label: 'Cosmétiques BPF (ISO 22716)',
+        shortLabel: 'Cosmétiques',
+        slug: 'cosmetiques-iso-22716',
+        icon: 'cosmetics',
       },
     ],
   },
