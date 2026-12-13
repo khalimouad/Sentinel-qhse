@@ -16,9 +16,9 @@ END $$;
 
 DROP POLICY ethics_confidential_case_read ON app.ethics_confidential_cases;
 CREATE POLICY ethics_confidential_case_read ON app.ethics_confidential_cases FOR SELECT USING(
- (reporter_id=identity.actor_id() AND reporter_access_active) OR EXISTS(SELECT 1 FROM app.ethics_confidential_case_members m WHERE m.tenant_id=ethics_confidential_cases.tenant_id AND m.case_id=ethics_confidential_cases.id AND m.user_id=identity.actor_id()));
+ (reporter_id=identity.actor_id() AND reporter_access_active) OR app.is_ethics_confidential_investigator(tenant_id,id,identity.actor_id()));
 DROP POLICY ethics_confidential_member_read ON app.ethics_confidential_case_members;
-CREATE POLICY ethics_confidential_member_read ON app.ethics_confidential_case_members FOR SELECT USING(user_id=identity.actor_id() OR EXISTS(
+CREATE POLICY ethics_confidential_member_read ON app.ethics_confidential_case_members FOR SELECT TO sentinelle_app USING(user_id=identity.actor_id() OR EXISTS(
  SELECT 1 FROM app.ethics_confidential_cases c WHERE c.tenant_id=ethics_confidential_case_members.tenant_id AND c.id=ethics_confidential_case_members.case_id AND c.reporter_id=identity.actor_id() AND c.reporter_access_active));
 DROP POLICY ethics_confidential_member_assign ON app.ethics_confidential_case_members;
 CREATE POLICY ethics_confidential_member_assign ON app.ethics_confidential_case_members FOR INSERT WITH CHECK(
