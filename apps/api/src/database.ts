@@ -12,7 +12,16 @@ export class Database implements OnModuleInit, OnModuleDestroy {
   constructor(@Inject(CONFIG) config: Config) {
     // Each Vercel instance has its own pool; keep serverless concurrency from
     // multiplying the number of PostgreSQL connections unnecessarily.
-    this.pool = new pg.Pool({ connectionString: config.databaseUrl, max: process.env.VERCEL ? 2 : 10, connectionTimeoutMillis: 5000, idleTimeoutMillis: 30000 });
+    const ca = process.env.DATABASE_TLS_CA;
+    const databaseUrl = new URL(config.databaseUrl);
+    if (ca) {
+      // pg connection-string SSL options would override the explicit TLS configuration.
+      for (const option of ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert']) {
+        databaseUrl.searchParams.delete(option);
+      }
+    }
+    this.pool = new pg.Pool({ connectionString: ca ? databaseUrl.href : config.databaseUrl,
+      ssl: ca ? { ca, rejectUnauthorized: true } : undefined, max: process.env.VERCEL ? 2 : 10, connectionTimeoutMillis: 5000, idleTimeoutMillis: 30000 });
     this.pool.on('error', () => console.error('An idle database connection failed.'));
   }
   async onModuleInit() {
