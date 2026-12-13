@@ -25,6 +25,6 @@ export async function GET(request: NextRequest) {
   } catch {
     const target=new URL('/auth/unavailable',request.url);
     if(request.nextUrl.searchParams.get('returnTo')==='admin')target.searchParams.set('returnTo','admin');
-    return NextResponse.redirect(new URL(target.pathname+target.search,publicWebUrl()));
+    return NextResponse.redirect(target);
   }
 }
