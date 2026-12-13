@@ -33,7 +33,7 @@ export default async function handler(request: IncomingMessage, response: Server
       message.startsWith('The API requires the restricted') ? 'RUNTIME_ROLE_CHECK' :
       message.startsWith('Report-history migrations') ? 'REQUIRED_SCHEMA_CHECK' :
       message.includes('timeout') ? 'CONNECTION_TIMEOUT' : 'UNKNOWN';
-    console.error('API startup failed', { reason });
+    console.log(`API startup failed: ${reason}`);
     response.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     response.end(JSON.stringify({ message: 'Le service est temporairement indisponible.' }));
   }
