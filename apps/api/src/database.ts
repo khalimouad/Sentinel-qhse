@@ -10,7 +10,9 @@ export interface TenantSession extends Session { tenant: TenantSummary; canWrite
 export class Database implements OnModuleInit, OnModuleDestroy {
   private readonly pool: pg.Pool;
   constructor(@Inject(CONFIG) config: Config) {
-    this.pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10, connectionTimeoutMillis: 5000, idleTimeoutMillis: 30000 });
+    // Each Vercel instance has its own pool; keep serverless concurrency from
+    // multiplying the number of PostgreSQL connections unnecessarily.
+    this.pool = new pg.Pool({ connectionString: config.databaseUrl, max: process.env.VERCEL ? 2 : 10, connectionTimeoutMillis: 5000, idleTimeoutMillis: 30000 });
     this.pool.on('error', () => console.error('An idle database connection failed.'));
   }
   async onModuleInit() {

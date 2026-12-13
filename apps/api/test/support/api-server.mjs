@@ -6,7 +6,7 @@ import {generateKeyPair,exportJWK,SignJWT} from 'jose';
 export const tenant='10000000-0000-4000-8000-000000000001';
 export async function startTestApi(options={}){
   if(!process.env.DATABASE_URL)throw new Error('Set DATABASE_URL and migrate/seed a disposable test database first.');
-  const entrypoint=new URL('../../dist/main.js',import.meta.url);await access(entrypoint);
+  const entrypoint=new URL('../../dist/server.js',import.meta.url);await access(entrypoint);
   const {privateKey,publicKey}=await generateKeyPair('RS256',{extractable:true});
   const jwk={...await exportJWK(publicKey),kid:'test-key',use:'sig',alg:'RS256'};
   const jwksServer=createServer((request,response)=>{response.writeHead(200,{'Content-Type':'application/json'});response.end(JSON.stringify({keys:[jwk]}));});
