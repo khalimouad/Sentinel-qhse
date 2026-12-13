@@ -8,7 +8,7 @@ import { CONFIG, type Config } from './auth.js';
 import { json } from 'express';
 
 export async function createApplication() {
-  const app = await NestFactory.create(AppModule,{bodyParser:false,abortOnError:false});
+  const app = await NestFactory.create(AppModule,{bodyParser:false,abortOnError:false,logger:process.env.VERCEL ? ['error','warn'] : undefined});
   app.use(json({limit:'5mb'}));
   const config = app.get<Config>(CONFIG);
   app.use(helmet());
